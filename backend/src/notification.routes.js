@@ -4,8 +4,9 @@ const {
   getUnreadCount,
   markRead,
   markAllRead,
-} = require('../../controllers/notification.controller');
-const { protect } = require('../../middlewares/auth.middleware');
+  broadcastNotification,
+} = require('./notification.controller');
+const { protect, authorize } = require('./middlewares/auth.middleware');
 
 const router = express.Router();
 
@@ -81,5 +82,21 @@ router.patch('/read-all', markAllRead);
  *         description: Notification not found
  */
 router.patch('/:id/read', markRead);
+
+/**
+ * @swagger
+ * /notifications/broadcast:
+ *   post:
+ *     summary: Broadcast a notification to all users or specific roles
+ *     tags: [Notifications]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       201:
+ *         description: Broadcast sent
+ *       403:
+ *         description: Admin permission required
+ */
+router.post('/broadcast', authorize('admin'), broadcastNotification);
 
 module.exports = router;
