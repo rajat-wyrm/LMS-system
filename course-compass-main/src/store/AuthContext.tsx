@@ -6,8 +6,8 @@ interface User {
   name: string;
   email: string;
   role: string;
-  bio?: string;
-  avatar?: string;
+    bio?: string | null;
+  avatar?: string | null;
 }
 
 interface AuthContextType {
