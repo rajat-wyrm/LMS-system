@@ -15,7 +15,7 @@ import ChartTooltip from './ChartTooltip';
 const EngagementMetricsChart = ({ data = [], loading = false }) => (
   <AnalyticsChartCard
     title="Engagement Metrics"
-    subtitle="Weekly sessions and avg. duration (min)"
+    subtitle="Enrollment activity (available engagement proxy)"
     icon={MdBarChart}
     iconGradient="linear-gradient(135deg, #10B981 0%, #06B6D4 100%)"
     glowColor="#10B981"
@@ -40,14 +40,6 @@ const EngagementMetricsChart = ({ data = [], loading = false }) => (
             tick={{ fill: 'var(--admin-text-muted)', fontSize: 11 }}
             width={40}
           />
-          <YAxis
-            yAxisId="right"
-            orientation="right"
-            tickLine={false}
-            axisLine={false}
-            tick={{ fill: 'var(--admin-text-muted)', fontSize: 11 }}
-            width={36}
-          />
           <Tooltip content={<ChartTooltip />} />
           <Legend
             wrapperStyle={{ fontSize: 11 }}
@@ -58,16 +50,8 @@ const EngagementMetricsChart = ({ data = [], loading = false }) => (
           <Bar
             yAxisId="left"
             dataKey="sessions"
-            name="Sessions"
+            name="Enrollment activity"
             fill="#3B82F6"
-            radius={[6, 6, 0, 0]}
-            maxBarSize={32}
-          />
-          <Bar
-            yAxisId="right"
-            dataKey="avgDuration"
-            name="Avg Duration"
-            fill="#10B981"
             radius={[6, 6, 0, 0]}
             maxBarSize={32}
           />

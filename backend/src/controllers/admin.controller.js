@@ -713,158 +713,167 @@ exports.getStudentGrowth = async (req, res, next) => {
 exports.getAnalytics = async (req, res, next) => {
   try {
     const now = new Date();
-    const months = [];
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      months.push(d);
+    const { startDate: requestedStart, endDate: requestedEnd, range = "Last 6 Months" } = req.query;
+    const startDate = requestedStart ? new Date(requestedStart) : new Date(now.getFullYear(), now.getMonth() - 5, 1);
+    const endDate = requestedEnd ? new Date(requestedEnd) : now;
+
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || startDate > endDate) {
+      return res.status(400).json({ success: false, error: "A valid startDate and endDate are required." });
     }
 
-    // Monthly student registrations and revenue
-    const monthlyStats = await Promise.all(
-      months.map(async (monthStart) => {
-        const monthEnd = new Date(
-          monthStart.getFullYear(),
-          monthStart.getMonth() + 1,
-          1,
-        );
-        const [newStudents, monthEnrollments] = await Promise.all([
-          prisma.user.count({
-            where: {
-              role: "user",
-              createdAt: { gte: monthStart, lt: monthEnd },
-            },
-          }),
-          prisma.enrollment.findMany({
-            where: { createdAt: { gte: monthStart, lt: monthEnd } },
-            include: { course: { select: { price: true } } },
-          }),
-        ]);
-        const revenue = monthEnrollments.reduce(
-          (s, e) => s + (e.course?.price || 0),
-          0,
-        );
-        const monthName = monthStart.toLocaleString("en-US", {
-          month: "short",
-        });
-        return {
-          name: monthName,
-          students: newStudents,
-          revenue: parseFloat((revenue / 100000).toFixed(2)),
-        };
+    const dateFilter = { gte: startDate, lte: endDate };
+    const [periodUsers, periodEnrollments, allPeriodReviews] = await Promise.all([
+      prisma.user.findMany({ where: { role: "user", createdAt: dateFilter }, select: { id: true, createdAt: true } }),
+      prisma.enrollment.findMany({
+        where: { createdAt: dateFilter },
+        include: { course: { select: { price: true, category: true } }, user: { select: { id: true } } },
       }),
-    );
-
-    // Course distribution by category
-    const allCourses = await prisma.course.findMany({
-      where: { status: "approved" },
-      select: { category: true },
-    });
-    const catMap = {};
-    for (const c of allCourses) {
-      const cat = c.category || "Other";
-      catMap[cat] = (catMap[cat] || 0) + 1;
-    }
-    const PALETTE = [
-      "#8B5CF6",
-      "#06B6D4",
-      "#EC4899",
-      "#F59E0B",
-      "#10B981",
-      "#3B82F6",
-    ];
-    const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
-    const total = sortedCats.reduce((s, [, v]) => s + v, 0) || 1;
-    const courseDistribution = sortedCats.map(([name, value], i) => ({
-      name,
-      value: Math.round((value / total) * 100),
-      color: PALETTE[i % PALETTE.length],
-    }));
-
-    // KPI Summary (all-time)
-    const [
-      totalStudents,
-      totalCourses,
-      totalEnrollments,
-      completedEnrollments,
-    ] = await Promise.all([
-      prisma.user.count({ where: { role: "user" } }),
-      prisma.course.count({ where: { status: "approved" } }),
-      prisma.enrollment.count(),
-      prisma.enrollment.count({ where: { status: "completed" } }),
+      prisma.review.findMany({ where: { createdAt: dateFilter }, select: { rating: true, createdAt: true } }),
     ]);
-    const allEnrollmentsForRevenue = await prisma.enrollment.findMany({
-      include: { course: { select: { price: true } } },
-    });
-    const totalRevenue = allEnrollmentsForRevenue.reduce(
-      (s, e) => s + (e.course?.price || 0),
-      0,
-    );
-    const completionRate =
-      totalEnrollments > 0
-        ? Math.round((completedEnrollments / totalEnrollments) * 100)
-        : 0;
-    const activeUsers = await prisma.enrollment.count({
-      where: { status: "active" },
-    });
 
-    // Engagement (weekly day-of-week enrollment counts as proxy)
-    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const weekEnrollments = await prisma.enrollment.findMany({
-      where: { createdAt: { gte: weekAgo } },
-      select: { createdAt: true },
-    });
-    const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const dayCounts = [0, 0, 0, 0, 0, 0, 0];
-    for (const e of weekEnrollments) {
-      dayCounts[new Date(e.createdAt).getDay()]++;
+    const completedEnrollments = periodEnrollments.filter((row) => row.status === "completed").length;
+    const totalStudents = periodUsers.length;
+    const totalEnrollments = periodEnrollments.length;
+    const totalRevenue = periodEnrollments.reduce((sum, row) => sum + (Number(row.course?.price) || 0), 0);
+    const activeUsers = new Set(periodEnrollments.filter((row) => row.status === "active").map((row) => row.user.id)).size;
+    const completionRate = totalEnrollments ? Number(((completedEnrollments / totalEnrollments) * 100).toFixed(1)) : 0;
+
+    // Use hourly buckets for today, daily buckets for short ranges, and monthly buckets otherwise.
+    const spanDays = Math.max(1, Math.ceil((endDate - startDate) / 86400000));
+    const bucketType = range === "Today" ? "hour" : spanDays <= 31 ? "day" : "month";
+    const bucketStart = (date) => {
+      const value = new Date(date);
+      if (bucketType === "hour") value.setMinutes(0, 0, 0);
+      else if (bucketType === "day") value.setHours(0, 0, 0, 0);
+      else value.setDate(1), value.setHours(0, 0, 0, 0);
+      return value;
+    };
+    const bucketKey = (date) => {
+      const value = bucketStart(date);
+      if (bucketType === "hour") return `${value.getFullYear()}-${value.getMonth()}-${value.getDate()}-${value.getHours()}`;
+      if (bucketType === "day") return `${value.getFullYear()}-${value.getMonth()}-${value.getDate()}`;
+      return `${value.getFullYear()}-${value.getMonth()}`;
+    };
+    const bucketLabel = (date) => bucketType === "hour"
+      ? date.toLocaleString("en-US", { hour: "numeric", hour12: true })
+      : bucketType === "day"
+        ? date.toLocaleString("en-US", { month: "short", day: "numeric" })
+        : date.toLocaleString("en-US", { month: "short", year: "2-digit" });
+
+    const buckets = new Map();
+    const cursor = bucketStart(startDate);
+    const lastBucket = bucketStart(endDate);
+    while (cursor <= lastBucket) {
+      buckets.set(bucketKey(cursor), { name: bucketLabel(cursor), students: 0, revenue: 0, sessions: 0 });
+      if (bucketType === "hour") cursor.setHours(cursor.getHours() + 1);
+      else if (bucketType === "day") cursor.setDate(cursor.getDate() + 1);
+      else cursor.setMonth(cursor.getMonth() + 1);
     }
-    const engagementData = days.map((name, i) => ({
-      name,
-      sessions: dayCounts[i],
-      avgDuration: 0,
+    periodUsers.forEach((user) => {
+      const bucket = buckets.get(bucketKey(user.createdAt));
+      if (bucket) bucket.students += 1;
+    });
+    periodEnrollments.forEach((enrollment) => {
+      const bucket = buckets.get(bucketKey(enrollment.createdAt));
+      if (bucket) {
+        bucket.revenue += Number(enrollment.course?.price) || 0;
+        bucket.sessions += 1; // Enrollment activity is the available engagement proxy in this schema.
+      }
+    });
+    const monthlyStats = Array.from(buckets.values()).map((row) => ({
+      ...row,
+      revenue: Number((row.revenue / 100000).toFixed(2)),
     }));
+    const engagementData = monthlyStats.map(({ name, sessions }) => ({ name, sessions, avgDuration: null }));
 
-    // Funnel (all-time)
-    const totalUsers = await prisma.user.count();
+    const categoryCounts = new Map();
+    periodEnrollments.forEach((row) => {
+      const category = row.course?.category || "Other";
+      categoryCounts.set(category, (categoryCounts.get(category) || 0) + 1);
+    });
+    const palette = ["#8B5CF6", "#06B6D4", "#EC4899", "#F59E0B", "#10B981", "#3B82F6"];
+    const courseDistribution = Array.from(categoryCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, count], index) => ({
+        name,
+        value: totalEnrollments ? Number(((count / totalEnrollments) * 100).toFixed(1)) : 0,
+        color: palette[index % palette.length],
+      }));
+
     const funnelStages = [
-      { stage: "Signups", count: totalUsers, pct: 100, color: "#3B82F6" },
-      {
-        stage: "Enrolled",
-        count: totalEnrollments,
-        pct:
-          totalUsers > 0
-            ? parseFloat(((totalEnrollments / totalUsers) * 100).toFixed(1))
-            : 0,
-        color: "#8B5CF6",
-      },
-      {
-        stage: "Completed",
-        count: completedEnrollments,
-        pct:
-          totalUsers > 0
-            ? parseFloat(((completedEnrollments / totalUsers) * 100).toFixed(1))
-            : 0,
-        color: "#10B981",
-      },
+      { stage: "Signups", count: totalStudents, pct: 100, color: "#3B82F6" },
+      { stage: "Enrolled", count: totalEnrollments, pct: totalStudents ? Number(((totalEnrollments / totalStudents) * 100).toFixed(1)) : 0, color: "#8B5CF6" },
+      { stage: "Completed", count: completedEnrollments, pct: totalStudents ? Number(((completedEnrollments / totalStudents) * 100).toFixed(1)) : 0, color: "#10B981" },
     ];
+
+    const averageProgress = totalEnrollments
+      ? Number((periodEnrollments.reduce((sum, row) => sum + (Number(row.progress) || 0), 0) / totalEnrollments).toFixed(1))
+      : 0;
+    const engagementOverview = [
+      { label: "Enrollments", value: totalEnrollments.toLocaleString(), icon: "lessons", color: "#3B82F6" },
+      { label: "Active Learners", value: activeUsers.toLocaleString(), icon: "session", color: "#10B981" },
+      { label: "Average Progress", value: `${averageProgress}%`, icon: "return", color: "#8B5CF6" },
+      { label: "Reviews", value: allPeriodReviews.length.toLocaleString(), icon: "quiz", color: "#F59E0B" },
+    ];
+
+    // Review ratings and volume are stored. NPS and sentiment are not captured by the current database schema.
+    const groupReviews = (group) => {
+      const grouped = new Map();
+      allPeriodReviews.forEach((review) => {
+        const date = new Date(review.createdAt);
+        let key;
+        let label;
+        if (group === "daily") {
+          key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+          label = date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+        } else if (group === "weekly") {
+          const week = new Date(date);
+          week.setDate(week.getDate() - week.getDay());
+          key = `${week.getFullYear()}-${week.getMonth()}-${week.getDate()}`;
+          label = `Week of ${week.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+        } else if (group === "quarterly") {
+          const quarter = Math.floor(date.getMonth() / 3);
+          key = `${date.getFullYear()}-${quarter}`;
+          label = `Q${quarter + 1} ${date.getFullYear()}`;
+        } else {
+          key = `${date.getFullYear()}-${date.getMonth()}`;
+          label = date.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+        }
+        if (!grouped.has(key)) grouped.set(key, { name: label, ratings: [], reviewVolume: 0 });
+        const item = grouped.get(key);
+        item.ratings.push(Number(review.rating));
+        item.reviewVolume += 1;
+      });
+      return Array.from(grouped.values()).map((item) => ({
+        name: item.name,
+        rating: item.ratings.length ? Number((item.ratings.reduce((sum, rating) => sum + rating, 0) / item.ratings.length).toFixed(2)) : null,
+        nps: null,
+        reviewVolume: item.reviewVolume,
+        positiveSentiment: null,
+      }));
+    };
+    const satisfactionData = {
+      daily: groupReviews("daily"),
+      weekly: groupReviews("weekly"),
+      monthly: groupReviews("monthly"),
+      quarterly: groupReviews("quarterly"),
+    };
 
     res.status(200).json({
       success: true,
       data: {
+        dateRange: { startDate: startDate.toISOString(), endDate: endDate.toISOString(), label: range },
         monthlyStats,
         courseDistribution,
         engagementData,
         funnelStages,
+        cohortRetention: { weeks: [], cohorts: [] },
+        engagementOverview,
+        satisfactionData,
         kpiSummary: {
           revenue: { value: formatRevenue(totalRevenue), raw: totalRevenue },
-          students: {
-            value: totalStudents.toLocaleString(),
-            raw: totalStudents,
-          },
-          activeUsers: {
-            value: activeUsers.toLocaleString(),
-            raw: activeUsers,
-          },
+          students: { value: totalStudents.toLocaleString(), raw: totalStudents },
+          activeUsers: { value: activeUsers.toLocaleString(), raw: activeUsers },
           completionRate: { value: `${completionRate}%`, raw: completionRate },
         },
       },

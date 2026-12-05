@@ -64,9 +64,11 @@ const EngagementOverview = ({ metrics = [], loading = false }) => (
               {metric.label}
             </p>
             <p className="text-2xl font-extrabold admin-text-primary">{metric.value}</p>
-            <p className="text-xs font-semibold mt-1" style={{ color: '#10B981' }}>
-              ↑ {metric.trend}
-            </p>
+            {metric.trend && (
+              <p className="text-xs font-semibold mt-1" style={{ color: '#10B981' }}>
+                ↑ {metric.trend}
+              </p>
+            )}
           </motion.div>
         );
       })}
