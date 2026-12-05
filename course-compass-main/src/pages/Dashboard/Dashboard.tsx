@@ -139,11 +139,9 @@ const Dashboard = () => {
                   <div className="h-2 bg-muted rounded-full overflow-hidden">
                     <div className="h-full bg-gradient-to-r from-primary to-secondary transition-all duration-700" style={{ width: `${c.progress}%` }} />
                   </div>
-                  {c.progress === 100 && (
-                    <Link to={`/certificate/${c.id}`} className="mt-4 block w-full text-center py-2 text-sm font-semibold bg-primary/10 text-primary rounded-lg hover:bg-primary/20 transition-colors">
+                  {c.progress === 100 && (c.certificateApproved ? (<Link to={`/certificate/${c.id}`} className="mt-4 block w-full text-center py-2 text-sm font-semibold bg-primary/10 text-primary rounded-lg hover:bg-primary/20 transition-colors">
                       View Certificate
-                    </Link>
-                  )}
+                    </Link>) : (<div className="mt-4 block w-full text-center py-2 text-sm font-medium bg-muted text-muted-foreground rounded-lg">Certificate Pending Approval</div>))}
                 </div>
               </div>
             </div>
