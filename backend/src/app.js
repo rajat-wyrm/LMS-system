@@ -12,7 +12,6 @@ const setupSwagger = require("./docs/swagger");
 const redisClient = require("./services/redis.service");
 const { prisma } = require("./config/db");
 const requestLogger = require("./middlewares/requestLogger");
-const tutorRoutesV1 = require("./routes/v1/tutor.routes");
 
 // Background Cron Jobs
 const { initScheduledCoursePublisher } = require("./jobs/coursePublisher");
@@ -71,32 +70,42 @@ const limiter = rateLimit({
 app.use("/api", limiter);
 
 // ============================================================
-// CORS
+// CORS  (BUG-10 fix: strict allow-list, shared with Socket.IO)
 // ============================================================
 
+// Single source of truth: CORS_ALLOWED_ORIGINS (comma-separated).
+// CLIENT_URL is kept for backwards compatibility.
 const allowedOrigins = [
-  "http://localhost:3000",
-  "http://localhost:3001",
-  "http://localhost:8080",
-  "http://localhost:8081",
-  "http://localhost:8082",
-  "http://localhost:5173",
-  "http://localhost:5174",
-  process.env.CLIENT_URL,
-].filter(Boolean);
+  ...(process.env.CORS_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean),
+  ...(process.env.CLIENT_URL ? [process.env.CLIENT_URL.trim()] : []),
+].filter((origin, index, arr) => arr.indexOf(origin) === index);
 
-app.use(
-  cors({
-    origin: function (origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(null, true);
-      }
-    },
-    credentials: true,
-  })
-);
+const corsOriginValidator = (origin, callback) => {
+  // No Origin header (curl, server-to-server, same-origin): no CORS headers
+  // are emitted, but the request is not blocked here.
+  if (!origin) {
+    return callback(null, false);
+  }
+  if (allowedOrigins.includes(origin)) {
+    return callback(null, true);
+  }
+  return callback(new Error("Not allowed by CORS"));
+};
+
+const corsOptions = {
+  origin: corsOriginValidator,
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  maxAge: 600,
+};
+
+app.use(cors(corsOptions));
+// Use regex /.*/ instead of "*" to support Express v5
+app.options(/.*/, cors(corsOptions));
 
 // ============================================================
 // Body Parsers
@@ -208,7 +217,7 @@ app.get("/health", async (req, res) => {
     });
   }
 });
-app.use("/api/v1/tutor", tutorRoutesV1);
+
 // ============================================================
 // 404 HANDLER
 // ============================================================
@@ -232,12 +241,3 @@ app.use((req, res, next) => {
 app.use(errorHandler);
 
 module.exports = app;
-```js
-app.use("/api/notifications", notificationRoutesV1);
-```
-
-//No other changes to `app.js` are required — CORS, auth, rate limiting, and the
-//error handler are all already shared by every route in the app, including this
-//one. The admin broadcast endpoint lives under the existing `adminRoutesV1`
-//router (see `admin.routes.patch.md`), so it is already mounted.
-
