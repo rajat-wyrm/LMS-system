@@ -1,33 +1,65 @@
 const cron = require('node-cron');
-const { PrismaClient } = require('@prisma/client');
+const { prisma } = require('../config/db');
 
-const prisma = new PrismaClient();
+let scheduledTask = null;
+const activeRuns = new Set();
 
 const initScheduledCoursePublisher = () => {
-  // Har 1 minute me check karega (* * * * *)
-  cron.schedule('* * * * *', async () => {
-    try {
-      const now = new Date();
+  // Avoid accidentally registering duplicate schedules.
+  if (scheduledTask) {
+    return stopScheduledCoursePublisher;
+  }
 
-      const result = await prisma.course.updateMany({
-        where: {
-          status: 'pending',
-          publishAt: {
-            lte: now, // Jab publishAt ka time current time se pehle ya barabar ho gaya ho
+  scheduledTask = cron.schedule('* * * * *', () => {
+    const run = (async () => {
+      try {
+        const now = new Date();
+
+        const result = await prisma.course.updateMany({
+          where: {
+            status: 'pending',
+            publishAt: {
+              lte: now,
+            },
           },
-        },
-        data: {
-          status: 'approved',
-        },
-      });
+          data: {
+            status: 'approved',
+          },
+        });
 
-      if (result.count > 0) {
-        console.log(`[Cron Job] Successfully published ${result.count} scheduled course(s).`);
+        if (result.count > 0) {
+          console.log(`[Cron Job] Successfully published ${result.count} scheduled course(s).`);
+        }
+      } catch (error) {
+        console.error('[Cron Job Error] Scheduled course publishing failed:', error);
       }
-    } catch (error) {
-      console.error('[Cron Job Error] Scheduled course publishing failed:', error);
-    }
+    })();
+
+    activeRuns.add(run);
+    run.finally(() => activeRuns.delete(run));
   });
+
+  return stopScheduledCoursePublisher;
 };
 
-module.exports = { initScheduledCoursePublisher };
+const stopScheduledCoursePublisher = async () => {
+  if (scheduledTask) {
+    scheduledTask.stop();
+
+    // destroy() is available in newer node-cron versions; stop() is the
+    // required fallback for versions that do not expose destroy().
+    if (typeof scheduledTask.destroy === 'function') {
+      scheduledTask.destroy();
+    }
+
+    scheduledTask = null;
+  }
+
+  // Let any already-running publish operation finish before Prisma disconnects.
+  await Promise.allSettled([...activeRuns]);
+};
+
+module.exports = {
+  initScheduledCoursePublisher,
+  stopScheduledCoursePublisher,
+};
