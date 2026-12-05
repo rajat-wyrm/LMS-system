@@ -5,38 +5,37 @@ const logger = require('../utils/logger');
 
 let io = null;
 
-// Mirrors the CORS allow-list used by the REST API in src/app.js
+// Mirrors the CORS allow-list used by the REST API in src/app.js (BUG-10).
 const allowedOrigins = [
-  'http://localhost:3000',
-  'http://localhost:3001',
-  'http://localhost:8080',
-  'http://localhost:8081',
-  'http://localhost:8082',
-  'http://localhost:5173',
-  'http://localhost:5174',
-  process.env.CLIENT_URL,
-].filter(Boolean);
+  ...(process.env.CORS_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean),
+  ...(process.env.CLIENT_URL ? [process.env.CLIENT_URL.trim()] : []),
+].filter((origin, index, arr) => arr.indexOf(origin) === index);
+
+const corsOriginValidator = (origin, callback) => {
+  if (!origin) {
+    return callback(null, false);
+  }
+  if (allowedOrigins.includes(origin)) {
+    return callback(null, true);
+  }
+  return callback(new Error('Not allowed by CORS'));
+};
 
 const userRoom = (userId) => `user:${userId}`;
 const roleRoom = (role) => `role:${role}`;
 
-/**
- * Attach Socket.IO to the existing HTTP server. Call this once from server.js
- * before the server starts listening.
- */
 const initSocket = (httpServer) => {
   io = new Server(httpServer, {
     cors: {
-      origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-        // Preserve existing dev-friendly CORS behavior used elsewhere in the app
-        callback(null, true);
-      },
+      origin: corsOriginValidator,
       credentials: true,
+      methods: ['GET', 'POST'],
     },
   });
 
-  // Authenticate every socket connection with the same JWT issued by /auth/login
   io.use(async (socket, next) => {
     try {
       const token =
@@ -68,7 +67,6 @@ const initSocket = (httpServer) => {
   io.on('connection', (socket) => {
     const { id: userId, role } = socket.user;
 
-    // Every notification for this user is delivered to their private room only
     socket.join(userRoom(userId));
     if (role) socket.join(roleRoom(role));
 
