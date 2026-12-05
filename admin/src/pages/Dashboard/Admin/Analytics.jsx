@@ -16,49 +16,85 @@ const Analytics = () => {
   const [dateRange, setDateRange] = useState('Last 6 Months');
   const [analyticsData, setAnalyticsData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
 
   const fetchAnalytics = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await apiFetch('/admin/analytics');
-      setAnalyticsData(data.data);
+      const now = new Date();
+      const endDate = new Date(now);
+      endDate.setHours(23, 59, 59, 999);
+      const startDate = new Date(now);
+      switch (dateRange) {
+        case 'Today':
+          startDate.setHours(0, 0, 0, 0);
+          break;
+        case 'Last 7 Days':
+          startDate.setDate(startDate.getDate() - 6);
+          startDate.setHours(0, 0, 0, 0);
+          break;
+        case 'Last 30 Days':
+          startDate.setDate(startDate.getDate() - 29);
+          startDate.setHours(0, 0, 0, 0);
+          break;
+        case 'Last 6 Months':
+          startDate.setDate(1);
+          startDate.setMonth(startDate.getMonth() - 5);
+          startDate.setHours(0, 0, 0, 0);
+          break;
+        case 'All Time':
+          startDate.setTime(0);
+          break;
+        default:
+          startDate.setDate(1);
+          startDate.setMonth(startDate.getMonth() - 5);
+          startDate.setHours(0, 0, 0, 0);
+      }
+      const params = new URLSearchParams({
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        range: dateRange,
+      });
+      const response = await apiFetch(`/admin/analytics?${params.toString()}`);
+      setAnalyticsData(response.data || null);
+      setFetchError('');
     } catch (err) {
       console.error('Analytics fetch failed:', err);
+      setAnalyticsData(null);
+      setFetchError(err.message || 'Unable to load analytics. Please try again.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [dateRange]);
 
   useEffect(() => { fetchAnalytics(); }, [fetchAnalytics]);
 
-  const kpi = analyticsData?.kpiSummary;
+  const kpi = analyticsData?.kpiSummary || (fetchError ? { revenue: { value: '—' }, students: { value: '—' }, activeUsers: { value: '—' }, completionRate: { value: '—' } } : null);
   const heroStats = {
     revenueGrowth: kpi ? `${kpi.revenue.value} total` : 'Loading...',
     studentGrowth: kpi ? `${kpi.students.value} students` : 'Loading...'
   };
 
   const handleExport = () => {
-    if (!kpi) return;
-    exportToCSV(
-      [
-        { Metric: 'Total Revenue', Value: kpi.revenue.value },
-        { Metric: 'Total Students', Value: kpi.students.value },
-        { Metric: 'Active Users', Value: kpi.activeUsers.value },
-        { Metric: 'Completion Rate', Value: kpi.completionRate.value },
-      ],
-      ['Metric', 'Value'],
-      'platform-analytics-report.csv'
-    );
+    if (!analyticsData) return;
+    const rows = [];
+    const append = (section, value) => {
+      const flatten = (item, path = '') => {
+        if (Array.isArray(item)) {
+          item.forEach((entry, index) => flatten(entry, path ? `${path}[${index + 1}]` : String(index + 1)));
+        } else if (item && typeof item === 'object') {
+          Object.entries(item).forEach(([key, entry]) => flatten(entry, path ? `${path}.${key}` : key));
+        } else {
+          rows.push({ section, field: path, value: item ?? '' });
+        }
+      };
+      flatten(value);
+    };
+    Object.entries(analyticsData).forEach(([section, value]) => append(section, value));
+    exportToCSV(rows, ['section', 'field', 'value'], `platform-analytics-${dateRange.toLowerCase().replaceAll(' ', '-')}.csv`);
   };
 
-  const handleGenerateReport = () => {
-    if (!analyticsData) return;
-    exportToCSV(
-      [{ reportDate: new Date().toISOString().split('T')[0], dateRange, ...kpi }],
-      ['reportDate', 'dateRange'],
-      'lms-analytics-summary-report.csv'
-    );
-  };
+  const handleGenerateReport = () => handleExport();
 
   return (
     <div className="space-y-6 md:space-y-8 animate-fade-in relative z-10 pb-16 min-h-full rounded-2xl p-4 md:p-6 border border-border shadow-sm bg-card/60 backdrop-blur-xl font-body">
@@ -70,6 +106,12 @@ const Analytics = () => {
         onExport={handleExport}
         onGenerateReport={handleGenerateReport}
       />
+
+      {fetchError && (
+        <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600">
+          Analytics could not be loaded: {fetchError}
+        </div>
+      )}
 
       <AnalyticsKpiRow kpiData={kpi} loading={loading} />
 
@@ -88,7 +130,7 @@ const Analytics = () => {
       <EngagementOverview metrics={analyticsData?.engagementOverview} loading={loading} />
 
       <div className="grid grid-cols-1">
-        <LearnerSatisfactionTrendsCard satisfactionData={analyticsData?.satisfactionData} isLoading={loading} />
+        <LearnerSatisfactionTrendsCard satisfactionData={analyticsData?.satisfactionData || (fetchError ? { daily: [], weekly: [], monthly: [], quarterly: [] } : undefined)} isLoading={loading} />
       </div>
     </div>
   );

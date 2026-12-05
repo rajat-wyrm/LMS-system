@@ -40,7 +40,7 @@ export const METRICS = {
     domain: [-100, 100],
     format: (v) => v != null ? Math.round(v).toString() : '—',
     yTickFormatter: (v) => `${v}`,
-    badgeFormat: (arr) => Math.round(arr.reduce((s, d) => s + (d.nps ?? 0), 0) / arr.length).toString(),
+    badgeFormat: (arr) => { const values = arr.map((d) => d.nps).filter((v) => Number.isFinite(v)); return values.length ? Math.round(values.reduce((s, v) => s + v, 0) / values.length).toString() : '—'; },
   },
   reviewVolume: {
     label: 'Review Volume',
@@ -58,7 +58,7 @@ export const METRICS = {
     domain: [0, 100],
     format: (v) => v != null ? `${v.toFixed(1)}%` : '—',
     yTickFormatter: (v) => `${v}%`,
-    badgeFormat: (arr) => `${(arr.reduce((s, d) => s + (d.positiveSentiment ?? 0), 0) / arr.length).toFixed(1)}%`,
+    badgeFormat: (arr) => { const values = arr.map((d) => d.positiveSentiment).filter((v) => Number.isFinite(v)); return values.length ? `${(values.reduce((s, v) => s + v, 0) / values.length).toFixed(1)}%` : '—'; },
   },
 };
 
