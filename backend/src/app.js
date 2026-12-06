@@ -1,3 +1,4 @@
+
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -12,36 +13,57 @@ const setupSwagger = require("./docs/swagger");
 const redisClient = require("./services/redis.service");
 const { prisma } = require("./config/db");
 const requestLogger = require("./middlewares/requestLogger");
-const tutorRoutesV1 = require("./routes/v1/tutor.routes");
 
 // Background Cron Jobs
 const { initScheduledCoursePublisher } = require("./jobs/coursePublisher");
 
+// ============================================================
+// API ROUTE IMPORTS
+// ============================================================
+
+const authRoutesV1 = require("./routes/v1/auth.routes");
+const courseRoutesV1 = require("./routes/v1/courses.routes");
+const enrollmentRoutesV1 = require("./routes/v1/enrollment.routes");
+const userRoutesV1 = require("./routes/v1/users.routes");
+const adminRoutesV1 = require("./routes/v1/admin.routes");
+const profileRoutesV1 = require("./routes/v1/profile.routes");
+const uploadRoutesV1 = require("./routes/v1/upload.routes");
+const wishlistRoutesV1 = require("./routes/v1/wishlist.routes");
+const categoryRoutesV1 = require("./routes/v1/categories.routes");
+const reviewRoutesV1 = require("./routes/v1/review.routes");
+const analyticsRoutes = require("./analytics/analytics.routes");
+const auditRoutes = require("./routes/v1/audit.routes");
+const tutorRoutesV1 = require("./routes/v1/tutor.routes");
+const notificationRoutesV1 = require("./notification.routes");
+
 const app = express();
 
-// Initialize Cron Job
+// ============================================================
+// INITIALIZE BACKGROUND JOBS
+// ============================================================
+
 initScheduledCoursePublisher();
 
 // ============================================================
-// Swagger Documentation
+// SWAGGER DOCUMENTATION
 // ============================================================
 
 setupSwagger(app);
 
 // ============================================================
-// Compression
+// COMPRESSION
 // ============================================================
 
 app.use(compression());
 
 // ============================================================
-// HTTP Request Logging
+// HTTP REQUEST LOGGING
 // ============================================================
 
 app.use(pinoHttp({ logger }));
 
 // ============================================================
-// Security
+// SECURITY
 // ============================================================
 
 app.use(helmet());
@@ -53,7 +75,7 @@ app.use(
 );
 
 // ============================================================
-// Rate Limiting
+// RATE LIMITING
 // ============================================================
 
 const limiter = rateLimit({
@@ -88,31 +110,31 @@ const allowedOrigins = [
 app.use(
   cors({
     origin: function (origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(null, true);
-      }
-    },
+  if (!origin || allowedOrigins.includes(origin)) {
+    callback(null, true);
+  } else {
+    callback(new Error("Not allowed by CORS"));
+  }
+},
     credentials: true,
   })
 );
 
 // ============================================================
-// Body Parsers
+// BODY PARSERS
 // ============================================================
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // ============================================================
-// Request Logger
+// REQUEST LOGGER
 // ============================================================
 
 app.use(requestLogger);
 
 // ============================================================
-// Static Uploads
+// STATIC UPLOADS
 // ============================================================
 
 app.use(
@@ -121,26 +143,7 @@ app.use(
 );
 
 // ============================================================
-// API V1 ROUTES
-// ============================================================
-
-const authRoutesV1 = require("./routes/v1/auth.routes");
-const courseRoutesV1 = require("./routes/v1/courses.routes");
-const enrollmentRoutesV1 = require("./routes/v1/enrollment.routes");
-const userRoutesV1 = require("./routes/v1/users.routes");
-const adminRoutesV1 = require("./routes/v1/admin.routes");
-const profileRoutesV1 = require("./routes/v1/profile.routes");
-const uploadRoutesV1 = require("./routes/v1/upload.routes");
-const wishlistRoutesV1 = require("./routes/v1/wishlist.routes");
-const categoryRoutesV1 = require("./routes/v1/categories.routes");
-const reviewRoutesV1 = require("./routes/v1/review.routes");
-
-const analyticsRoutes = require("./analytics/analytics.routes");
-const auditRoutes = require("./routes/v1/audit.routes");
-const tutorRoutesV1 = require("./routes/v1/tutor.routes");
-
-// ============================================================
-// V1 API Routes
+// V1 API ROUTES
 // ============================================================
 
 app.use("/api/v1/auth", authRoutesV1);
@@ -156,6 +159,7 @@ app.use("/api/v1/reviews", reviewRoutesV1);
 app.use("/api/v1/analytics", analyticsRoutes);
 app.use("/api/v1/audit-logs", auditRoutes);
 app.use("/api/v1/tutor", tutorRoutesV1);
+app.use("/api/v1/notifications", notificationRoutesV1);
 
 // ============================================================
 // BACKWARD COMPATIBILITY ROUTES
@@ -174,7 +178,7 @@ app.use("/api/reviews", reviewRoutesV1);
 app.use("/api/analytics", analyticsRoutes);
 
 // ============================================================
-// Default Route
+// DEFAULT ROUTE
 // ============================================================
 
 app.get("/", (req, res) => {
@@ -185,7 +189,7 @@ app.get("/", (req, res) => {
 });
 
 // ============================================================
-// Health Check
+// HEALTH CHECK
 // ============================================================
 
 app.get("/health", async (req, res) => {
@@ -208,7 +212,7 @@ app.get("/health", async (req, res) => {
     });
   }
 });
-app.use("/api/v1/tutor", tutorRoutesV1);
+
 // ============================================================
 // 404 HANDLER
 // ============================================================
@@ -232,12 +236,3 @@ app.use((req, res, next) => {
 app.use(errorHandler);
 
 module.exports = app;
-```js
-app.use("/api/notifications", notificationRoutesV1);
-```
-
-//No other changes to `app.js` are required — CORS, auth, rate limiting, and the
-//error handler are all already shared by every route in the app, including this
-//one. The admin broadcast endpoint lives under the existing `adminRoutesV1`
-//router (see `admin.routes.patch.md`), so it is already mounted.
-
