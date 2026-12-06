@@ -16,10 +16,13 @@ const {
   deleteInstructor,
 
   // User management
-  getAdminUsers,
-  getAdminUser,
-  updateUserStatus,
-  deleteAdminUser,
+  // User management
+getAdminUsers,
+getAdminUser,
+createStudent,
+updateUserStatus,
+deleteAdminUser,
+
 
   // Course management
   getAdminCourses,
@@ -91,7 +94,8 @@ router
 
 router
   .route("/users")
-  .get(getAdminUsers);
+  .get(getAdminUsers)
+  .post(createStudent);
 
 router
   .route("/users/:id")

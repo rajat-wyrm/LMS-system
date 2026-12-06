@@ -1,71 +1,472 @@
+
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { MdRefresh, MdSearch } from 'react-icons/md';
 import { apiRequest } from '../../../utils/api';
 import StudentsHero from '../../../components/admin/students/StudentsHero';
 import StudentAnalyticsCards from '../../../components/admin/students/StudentAnalyticsCards';
 import StudentInsightsStrip from '../../../components/admin/students/StudentInsightsStrip';
 import StudentTable from '../../../components/admin/students/StudentTable';
+import AddStudentModal from '../../../components/admin/students/AddStudentModal';
 
-const normalizeStudent = (user) => ({
-  id: user.id,
-  name: user.name,
-  email: user.email,
-  avatar: user.avatar || null,
-  enrolledCourse: user.enrolledCourse || 'No enrollment',
-  mentorName: user.mentorName || null,
-  progress: Number(user.progress || 0),
-  status: user.status === 'approved' ? 'Active' : user.status === 'pending' ? 'Pending' : user.status === 'suspended' ? 'Suspended' : 'Inactive',
-  joinedDate: user.createdAt ? new Date(user.createdAt).toISOString().slice(0, 10) : '',
-  certificates: Number(user.certificates || 0),
-  enrollmentsCount: Number(user.enrollmentsCount || 0),
-});
+const statusLabels = {
+  approved: 'Active',
+  pending: 'Pending',
+  suspended: 'Suspended',
+  rejected: 'Inactive',
+};
+
+const statusValues = {
+  Active: 'approved',
+  Pending: 'pending',
+  Suspended: 'suspended',
+  Inactive: 'rejected',
+};
+
+const normalizeStudent = (user) => {
+  const enrollments = user.enrollments || [];
+  const courses = enrollments
+    .map((item) => item.course?.title)
+    .filter(Boolean);
+
+  return {
+    ...user,
+    id: user.id,
+    name: user.name || '',
+    email: user.email || '',
+    avatar: user.avatar || null,
+    enrolledCourse: user.enrolledCourse || courses.join(', ') || 'No enrollment',
+    mentorName: user.mentorName || null,
+    progress: Number(user.progress || 0),
+    status: statusLabels[user.status] || user.status || 'Inactive',
+    joinedDate: user.createdAt
+      ? new Date(user.createdAt).toISOString().slice(0, 10)
+      : '',
+    certificates: Number(user.certificates || 0),
+    enrollmentsCount: Number(user.enrollmentsCount ?? enrollments.length),
+  };
+};
+
+const escapeHtml = (value) =>
+  String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[char]);
 
 const Students = () => {
   const [students, setStudents] = useState([]);
-  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [showAddModal, setShowAddModal] = useState(false);
+
+  const [profile, setProfile] = useState(null);
+  const [editStudent, setEditStudent] = useState(null);
+  const [editForm, setEditForm] = useState({
+    name: '',
+    email: '',
+    status: 'approved',
+  });
+  const [saving, setSaving] = useState(false);
 
   const loadStudents = useCallback(async () => {
     setLoading(true);
     setError('');
+
     try {
       const result = await apiRequest('/v1/admin/users?role=user&limit=1000');
-      setStudents((result.data || []).map(normalizeStudent));
+      const users = Array.isArray(result.data)
+        ? result.data
+        : result.data?.users || [];
+
+      setStudents(users.map(normalizeStudent));
     } catch (requestError) {
-      setStudents([]);
-      setError(requestError.message || 'Unable to load students from the database.');
-    } finally { setLoading(false); }
+      setError(requestError.message || 'Unable to load students.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  useEffect(() => { loadStudents(); }, [loadStudents]);
+  useEffect(() => {
+    loadStudents();
+  }, [loadStudents]);
 
-  const visibleStudents = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    if (!term) return students;
-    return students.filter((student) => `${student.name} ${student.email} ${student.enrolledCourse}`.toLowerCase().includes(term));
-  }, [students, query]);
+  const handleAddStudent = async (formData) => {
+    try {
+      setError('');
+      setMessage('');
+
+      await apiRequest('/v1/admin/users', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: formData.name,
+          email: formData.email,
+          password: formData.password,
+          avatar: formData.avatar,
+          status: statusValues[formData.status] || 'pending',
+        }),
+      });
+
+      setShowAddModal(false);
+      setMessage('Student added successfully.');
+      await loadStudents();
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to add student.');
+    }
+  };
+
+  const handleViewProfile = async (student) => {
+    try {
+      setError('');
+      const result = await apiRequest(`/v1/admin/users/${student.id}`);
+      setProfile(result.data);
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to load student profile.');
+    }
+  };
+
+  const handleEdit = (student) => {
+    setEditStudent(student);
+    setEditForm({
+      name: student.name,
+      email: student.email,
+      status: statusValues[student.status] || 'pending',
+    });
+    setError('');
+  };
+
+  const handleSaveEdit = async (event) => {
+    event.preventDefault();
+
+    if (!editStudent) return;
+
+    try {
+      setSaving(true);
+      setError('');
+
+      await apiRequest(`/v1/admin/users/${editStudent.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name: editForm.name.trim(),
+          email: editForm.email.trim(),
+          status: editForm.status,
+        }),
+      });
+
+      setEditStudent(null);
+      setMessage('Student updated successfully.');
+      await loadStudents();
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to update student.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (student) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete ${student.name}? This action cannot be undone.`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setError('');
+      await apiRequest(`/v1/admin/users/${student.id}`, {
+        method: 'DELETE',
+      });
+
+      setMessage('Student deleted successfully.');
+      await loadStudents();
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to delete student.');
+    }
+  };
+
+  const handleExport = () => {
+    if (!students.length) {
+      setMessage('There are no students to export.');
+      return;
+    }
+
+    const columns = [
+      'Name',
+      'Email',
+      'Course',
+      'Status',
+      'Progress',
+      'Joined Date',
+    ];
+
+    const rows = students.map((student) => [
+      student.name,
+      student.email,
+      student.enrolledCourse,
+      student.status,
+      `${student.progress}%`,
+      student.joinedDate,
+    ]);
+
+    const csv = [columns, ...rows]
+      .map((row) =>
+        row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')
+      )
+      .join('\n');
+
+    const blob = new Blob(['\uFEFF' + csv], {
+      type: 'text/csv;charset=utf-8;',
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'students-export.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+
+    setMessage('Student CSV exported successfully.');
+  };
+
+  const handleGenerateReport = () => {
+    const reportWindow = window.open('', '_blank');
+
+    if (!reportWindow) {
+      setError('Please allow pop-ups to generate the report.');
+      return;
+    }
+
+    const rows = students.map((student) => `
+      <tr>
+        <td>${escapeHtml(student.name)}</td>
+        <td>${escapeHtml(student.email)}</td>
+        <td>${escapeHtml(student.enrolledCourse)}</td>
+        <td>${escapeHtml(student.status)}</td>
+        <td>${escapeHtml(student.progress)}%</td>
+        <td>${escapeHtml(student.joinedDate)}</td>
+      </tr>
+    `).join('');
+
+    const activeCount = students.filter((s) => s.status === 'Active').length;
+    const pendingCount = students.filter((s) => s.status === 'Pending').length;
+
+    reportWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Student Management Report</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 30px; color: #222; }
+            h1 { margin-bottom: 5px; }
+            .summary { margin: 25px 0; display: flex; gap: 30px; }
+            .summary div { padding: 15px; border: 1px solid #ddd; border-radius: 8px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+            th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+            th { background: #f2f2f2; }
+            @media print { body { padding: 0; } }
+          </style>
+        </head>
+        <body>
+          <h1>Student Management Report</h1>
+          <p>Generated: ${escapeHtml(new Date().toLocaleString())}</p>
+          <div class="summary">
+            <div><strong>Total Students</strong><h2>${students.length}</h2></div>
+            <div><strong>Active Students</strong><h2>${activeCount}</h2></div>
+            <div><strong>Pending Students</strong><h2>${pendingCount}</h2></div>
+          </div>
+          <h2>Student Directory</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th><th>Email</th><th>Course</th>
+                <th>Status</th><th>Progress</th><th>Joined</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </body>
+      </html>
+    `);
+
+    reportWindow.document.close();
+    reportWindow.focus();
+    reportWindow.print();
+  };
 
   const growth = useMemo(() => {
     if (!students.length) return '0%';
-    const threshold = new Date(); threshold.setDate(threshold.getDate() - 30);
-    return `${Math.round((students.filter((student) => new Date(student.joinedDate) >= threshold).length / students.length) * 100)}%`;
+
+    const threshold = new Date();
+    threshold.setDate(threshold.getDate() - 30);
+
+    const recent = students.filter(
+      (student) => student.joinedDate && new Date(student.joinedDate) >= threshold
+    ).length;
+
+    return `${Math.round((recent / students.length) * 100)}%`;
   }, [students]);
 
   return (
     <div className="space-y-6 md:space-y-8 animate-fade-in relative z-10 pb-16 min-h-full rounded-2xl p-4 md:p-6 border border-border shadow-sm bg-card/60 backdrop-blur-xl font-body">
-      <StudentsHero totalCount={students.length.toLocaleString()} monthlyGrowth={growth} onAddStudent={() => {}} onExport={() => {}} onGenerateReport={() => {}} />
+      <StudentsHero
+        totalCount={students.length.toLocaleString()}
+        monthlyGrowth={growth}
+        onAddStudent={() => setShowAddModal(true)}
+        onExport={handleExport}
+        onGenerateReport={handleGenerateReport}
+      />
+
       <StudentAnalyticsCards students={students} />
       <StudentInsightsStrip students={students} />
-      <div className="flex gap-3 items-center rounded-2xl p-4 border border-border bg-card/70">
-        <div className="relative flex-1">
-          <MdSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search students, email, or course..." className="w-full rounded-xl py-2.5 pl-10 pr-4 text-sm border border-border bg-input" />
-        </div>
-        <button type="button" onClick={loadStudents} className="p-2.5 rounded-xl border border-border" title="Refresh students"><MdRefresh className={loading ? 'animate-spin' : ''} /></button>
+
+      <div className="flex justify-between items-center gap-3">
+        {loading && <p className="text-sm text-muted-foreground">Loading students...</p>}
+        <button
+          type="button"
+          onClick={loadStudents}
+          disabled={loading}
+          className="ml-auto px-4 py-2 rounded-xl border border-border text-sm hover:bg-muted disabled:opacity-50"
+        >
+          {loading ? 'Refreshing...' : 'Refresh Students'}
+        </button>
       </div>
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      <StudentTable students={visibleStudents} onViewProfile={() => {}} onNotify={() => {}} onEdit={() => {}} onDelete={() => {}} hasFilters={Boolean(query)} onClearFilters={() => setQuery('')} />
+
+      {error && (
+        <p role="alert" className="text-sm text-destructive">{error}</p>
+      )}
+
+      {message && (
+        <p role="status" className="text-sm text-green-600">{message}</p>
+      )}
+
+      <StudentTable
+        students={students}
+        onViewProfile={handleViewProfile}
+        onNotify={(student) => {
+          window.alert(
+            `Notifications are not available yet. No message was sent to ${student.email}.`
+          );
+        }}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
+        hasFilters={false}
+        onClearFilters={() => {}}
+      />
+
+      {showAddModal && (
+        <AddStudentModal
+          onClose={() => setShowAddModal(false)}
+          onAdd={handleAddStudent}
+        />
+      )}
+
+      {profile && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl max-h-[85vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-5">
+              <h2 className="text-xl font-bold">Student Profile</h2>
+              <button onClick={() => setProfile(null)} className="text-xl">×</button>
+            </div>
+
+            <div className="space-y-3 text-sm">
+              <p><strong>Name:</strong> {profile.name}</p>
+              <p><strong>Email:</strong> {profile.email}</p>
+              <p><strong>Status:</strong> {statusLabels[profile.status] || profile.status}</p>
+              <p><strong>Joined:</strong> {profile.createdAt ? new Date(profile.createdAt).toLocaleDateString() : '—'}</p>
+              <p><strong>Bio:</strong> {profile.bio || 'No bio available'}</p>
+
+              <div className="pt-3 border-t border-border">
+                <h3 className="font-semibold mb-2">Enrollments</h3>
+                {profile.enrollments?.length ? (
+                  profile.enrollments.map((enrollment) => (
+                    <div key={enrollment.id} className="rounded-lg border border-border p-3 mb-2">
+                      <p className="font-medium">{enrollment.course?.title || 'Course'}</p>
+                      <p className="text-muted-foreground">
+                        Completed lessons: {enrollment.completedLessons?.length || 0}
+                      </p>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-muted-foreground">No course enrollments.</p>
+                )}
+              </div>
+            </div>
+
+            <button
+              onClick={() => setProfile(null)}
+              className="mt-6 w-full rounded-xl bg-blue-600 text-white py-2.5"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {editStudent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <form
+            onSubmit={handleSaveEdit}
+            className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl"
+          >
+            <h2 className="text-xl font-bold mb-5">Edit Student</h2>
+
+            <label className="block text-sm font-medium mb-1">Name</label>
+            <input
+              required
+              value={editForm.name}
+              onChange={(event) =>
+                setEditForm({ ...editForm, name: event.target.value })
+              }
+              className="w-full rounded-xl border border-border bg-input p-3 mb-4"
+            />
+
+            <label className="block text-sm font-medium mb-1">Email</label>
+            <input
+              required
+              type="email"
+              value={editForm.email}
+              onChange={(event) =>
+                setEditForm({ ...editForm, email: event.target.value })
+              }
+              className="w-full rounded-xl border border-border bg-input p-3 mb-4"
+            />
+
+            <label className="block text-sm font-medium mb-1">Status</label>
+            <select
+              value={editForm.status}
+              onChange={(event) =>
+                setEditForm({ ...editForm, status: event.target.value })
+              }
+              className="w-full rounded-xl border border-border bg-input p-3 mb-5"
+            >
+              <option value="approved">Active</option>
+              <option value="pending">Pending</option>
+              <option value="rejected">Inactive</option>
+              <option value="suspended">Suspended</option>
+            </select>
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setEditStudent(null)}
+                className="flex-1 rounded-xl border border-border py-2.5"
+                disabled={saving}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="flex-1 rounded-xl bg-blue-600 text-white py-2.5 disabled:opacity-50"
+              >
+                {saving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };
