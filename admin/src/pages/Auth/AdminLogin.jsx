@@ -99,11 +99,6 @@ const AdminLogin = () => {
           <img src="/favicon.svg" alt="UptoSkills Logo" className="mx-auto h-12 mb-4" />
           <h2 className="text-3xl font-bold text-foreground mb-2 tracking-tight">Admin Sign In</h2>
           <p className="text-muted-foreground text-sm mb-4">Use the backend admin account to manage real database users.</p>
-          <div className="bg-primary/10 border border-primary/20 p-2.5 rounded-lg text-xs text-foreground flex flex-col gap-1 items-center justify-center">
-            <span className="font-semibold text-primary uppercase tracking-wider text-[10px]">Administrator sign in</span>
-            <span>Email: <strong>admin.amit@lms.com</strong></span>
-            <span>Password: <strong>password123</strong></span>
-          </div>
         </div>
 
         {error && (
