@@ -137,7 +137,6 @@ const reviewRoutesV1 = require("./routes/v1/review.routes");
 
 const analyticsRoutes = require("./analytics/analytics.routes");
 const auditRoutes = require("./routes/v1/audit.routes");
-const tutorRoutesV1 = require("./routes/v1/tutor.routes");
 
 // ============================================================
 // V1 API Routes
@@ -155,7 +154,6 @@ app.use("/api/v1/categories", categoryRoutesV1);
 app.use("/api/v1/reviews", reviewRoutesV1);
 app.use("/api/v1/analytics", analyticsRoutes);
 app.use("/api/v1/audit-logs", auditRoutes);
-app.use("/api/v1/tutor", tutorRoutesV1);
 
 // ============================================================
 // BACKWARD COMPATIBILITY ROUTES
@@ -232,12 +230,5 @@ app.use((req, res, next) => {
 app.use(errorHandler);
 
 module.exports = app;
-```js
-app.use("/api/notifications", notificationRoutesV1);
-```
 
-//No other changes to `app.js` are required — CORS, auth, rate limiting, and the
-//error handler are all already shared by every route in the app, including this
-//one. The admin broadcast endpoint lives under the existing `adminRoutesV1`
-//router (see `admin.routes.patch.md`), so it is already mounted.
 
