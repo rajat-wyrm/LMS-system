@@ -1,19 +1,21 @@
 const cron = require('node-cron');
-const { PrismaClient } = require('@prisma/client');
+const { prisma } = require('../config/db');
+const logger = require('../utils/logger');
 
-const prisma = new PrismaClient();
+let scheduledTask;
 
 const initScheduledCoursePublisher = () => {
-  // Har 1 minute me check karega (* * * * *)
-  cron.schedule('* * * * *', async () => {
-    try {
-      const now = new Date();
+  if (scheduledTask && !['stopped', 'destroyed'].includes(scheduledTask.getStatus())) {
+    return scheduledTask;
+  }
 
+  scheduledTask = cron.schedule('* * * * *', async () => {
+    try {
       const result = await prisma.course.updateMany({
         where: {
           status: 'pending',
           publishAt: {
-            lte: now, // Jab publishAt ka time current time se pehle ya barabar ho gaya ho
+            lte: new Date(),
           },
         },
         data: {
@@ -22,12 +24,17 @@ const initScheduledCoursePublisher = () => {
       });
 
       if (result.count > 0) {
-        console.log(`[Cron Job] Successfully published ${result.count} scheduled course(s).`);
+        logger.info({ count: result.count }, 'Published scheduled courses.');
       }
     } catch (error) {
-      console.error('[Cron Job Error] Scheduled course publishing failed:', error);
+      logger.error({ err: error }, 'Scheduled course publishing failed.');
     }
+  }, {
+    name: 'scheduled-course-publisher',
+    noOverlap: true,
   });
+
+  return scheduledTask;
 };
 
 module.exports = { initScheduledCoursePublisher };
