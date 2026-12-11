@@ -30,10 +30,10 @@ const mockSocket = {
   }),
 };
 
-const mockConnectSocket = vi.fn(() => mockSocket);
+const mockConnectSocket = vi.fn((..._args: unknown[]) => mockSocket);
 const mockDisconnectSocket = vi.fn();
 
-vi.mock("../../../../lib/socket", () => ({
+vi.mock("@/lib/socket", () => ({
   connectSocket: (...args: unknown[]) => mockConnectSocket(...args),
   disconnectSocket: () => mockDisconnectSocket(),
 }));

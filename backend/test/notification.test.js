@@ -1,28 +1,55 @@
+process.env.NODE_ENV = process.env.NODE_ENV || 'test';
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const express = require('express');
+const http = require('node:http');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 
-process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-jwt-secret';
-
+const app = require('../src/app');
 const { prisma } = require('../src/config/db');
-const { errorHandler } = require('../src/middlewares/error.middleware');
-const notificationRoutes = require('../src/notification.routes');
-const adminRoutes = require('../src/routes/v1/admin.routes');
-
-const buildTestApp = () => {
-  const app = express();
-  app.use(express.json());
-  app.use('/api/v1/notifications', notificationRoutes);
-  app.use('/api/v1/admin', adminRoutes);
-  app.use(errorHandler);
-  return app;
-};
+const { initSocket } = require('../src/socket.service');
+const notificationService = require('../src/notification.service');
 
 const signToken = (id, role) => jwt.sign({ id, role }, process.env.JWT_SECRET, { expiresIn: '1h' });
 
-test('Notification endpoints security, ownership, unread counts, and broadcast authorization', async (t) => {
+// Minimal Engine.IO v4 / Socket.IO v4 polling client using Node's built-in fetch
+const connectSocketViaPolling = async (baseUrl, authPayload) => {
+  const openRes = await fetch(`${baseUrl}/socket.io/?EIO=4&transport=polling`);
+  assert.equal(openRes.status, 200);
+  const openBody = await openRes.text();
+  const { sid } = JSON.parse(openBody.slice(1));
+
+  const connectPacket = authPayload ? `40${JSON.stringify(authPayload)}` : '40';
+  const postRes = await fetch(`${baseUrl}/socket.io/?EIO=4&transport=polling&sid=${sid}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    body: connectPacket,
+  });
+  assert.equal(postRes.status, 200);
+
+  const pollEvents = async () => {
+    const res = await fetch(`${baseUrl}/socket.io/?EIO=4&transport=polling&sid=${sid}`);
+    assert.equal(res.status, 200);
+    const text = await res.text();
+    // Engine.IO batches multiple packets with \x1e (record separator)
+    return text.split('\x1e').filter(Boolean);
+  };
+
+  const handshakePackets = await pollEvents();
+  return { sid, handshakePackets, pollEvents };
+};
+
+const parseSocketEvents = (packets) =>
+  packets
+    .filter((p) => p.startsWith('42'))
+    .map((p) => {
+      const [event, data] = JSON.parse(p.slice(2));
+      return { event, data };
+    });
+
+test('Notification endpoints against real app, ownership, unread counts, broadcast, and Socket.IO', async (t) => {
   const users = [
     { id: 'user-1', name: 'Learner One', email: 'u1@example.com', role: 'user' },
     { id: 'user-2', name: 'Learner Two', email: 'u2@example.com', role: 'user' },
@@ -74,6 +101,7 @@ test('Notification endpoints security, ownership, unread counts, and broadcast a
   const origNotifFindMany = prisma.notification.findMany;
   const origNotifCount = prisma.notification.count;
   const origNotifFindUnique = prisma.notification.findUnique;
+  const origNotifCreate = prisma.notification.create;
   const origNotifUpdate = prisma.notification.update;
   const origNotifUpdateMany = prisma.notification.updateMany;
   const origNotifCreateMany = prisma.notification.createMany;
@@ -101,6 +129,17 @@ test('Notification endpoints security, ownership, unread counts, and broadcast a
     }).length;
   prisma.notification.findUnique = async ({ where }) =>
     notifications.find((n) => n.id === where.id) || null;
+  prisma.notification.create = async ({ data }) => {
+    const item = {
+      id: `notif-created-${notifications.length + 1}`,
+      ...data,
+      isRead: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    notifications.push(item);
+    return item;
+  };
   prisma.notification.update = async ({ where, data }) => {
     const idx = notifications.findIndex((n) => n.id === where.id);
     if (idx === -1) return null;
@@ -147,25 +186,34 @@ test('Notification endpoints security, ownership, unread counts, and broadcast a
     prisma.notification.findMany = origNotifFindMany;
     prisma.notification.count = origNotifCount;
     prisma.notification.findUnique = origNotifFindUnique;
+    prisma.notification.create = origNotifCreate;
     prisma.notification.update = origNotifUpdate;
     prisma.notification.updateMany = origNotifUpdateMany;
     prisma.notification.createMany = origNotifCreateMany;
     prisma.notification.groupBy = origNotifGroupBy;
+    app.locals.coursePublisherTask?.stop?.();
   });
 
-  const app = buildTestApp();
   const user1Token = signToken('user-1', 'user');
   const instToken = signToken('inst-1', 'instructor');
   const adminToken = signToken('admin-1', 'admin');
 
-  await t.test('rejects unauthenticated requests across all notification endpoints', async () => {
+  await t.test('mounts health and notification routes on the real app and rejects unauthenticated requests', async () => {
+    const rootRes = await request(app).get('/');
+    assert.equal(rootRes.status, 200);
+    assert.equal(rootRes.body.success, true);
+
     const checks = [
       request(app).get('/api/v1/notifications'),
       request(app).get('/api/v1/notifications/unread-count'),
       request(app).patch('/api/v1/notifications/read-all'),
       request(app).patch('/api/v1/notifications/notif-1/read'),
-      request(app).post('/api/v1/notifications/broadcast').send({ title: 'Hi', message: 'All' }),
+      request(app).get('/api/notifications'),
+      request(app).get('/api/notifications/unread-count'),
+      request(app).patch('/api/notifications/read-all'),
+      request(app).patch('/api/notifications/notif-1/read'),
       request(app).post('/api/v1/admin/notifications/broadcast').send({ title: 'Hi', message: 'All' }),
+      request(app).post('/api/admin/notifications/broadcast').send({ title: 'Hi', message: 'All' }),
     ];
     const responses = await Promise.all(checks);
     for (const res of responses) {
@@ -173,7 +221,21 @@ test('Notification endpoints security, ownership, unread counts, and broadcast a
     }
   });
 
-  await t.test('lists only authenticated user notifications sorted newest first', async () => {
+  await t.test('does not expose duplicate broadcast routes on /api/v1/notifications/broadcast or /api/notifications/broadcast', async () => {
+    const v1Dup = await request(app)
+      .post('/api/v1/notifications/broadcast')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ title: 'Hi', message: 'All' });
+    assert.equal(v1Dup.status, 404);
+
+    const legacyDup = await request(app)
+      .post('/api/notifications/broadcast')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ title: 'Hi', message: 'All' });
+    assert.equal(legacyDup.status, 404);
+  });
+
+  await t.test('lists only authenticated user notifications sorted newest first on both /api/v1 and /api', async () => {
     const res = await request(app)
       .get('/api/v1/notifications')
       .set('Authorization', `Bearer ${user1Token}`);
@@ -186,6 +248,12 @@ test('Notification endpoints security, ownership, unread counts, and broadcast a
       ['notif-2', 'notif-1']
     );
     assert.ok(res.body.data.every((n) => n.userId === 'user-1'));
+
+    const legacyRes = await request(app)
+      .get('/api/notifications')
+      .set('Authorization', `Bearer ${user1Token}`);
+    assert.equal(legacyRes.status, 200);
+    assert.equal(legacyRes.body.unreadCount, 2);
   });
 
   await t.test('returns empty list and zero unread count for user with no notifications', async () => {
@@ -254,7 +322,7 @@ test('Notification endpoints security, ownership, unread counts, and broadcast a
     assert.equal(secondRes.body.data.unreadCount, 0);
   });
 
-  await t.test('broadcast requires admin role and validates payload', async () => {
+  await t.test('broadcast requires admin role and validates payload on /api/v1/admin/notifications/broadcast', async () => {
     const learnerRes = await request(app)
       .post('/api/v1/admin/notifications/broadcast')
       .set('Authorization', `Bearer ${user1Token}`)
@@ -262,7 +330,7 @@ test('Notification endpoints security, ownership, unread counts, and broadcast a
     assert.equal(learnerRes.status, 403);
 
     const instructorRes = await request(app)
-      .post('/api/v1/notifications/broadcast')
+      .post('/api/admin/notifications/broadcast')
       .set('Authorization', `Bearer ${instToken}`)
       .send({ title: 'Test', message: 'Body' });
     assert.equal(instructorRes.status, 403);
@@ -302,5 +370,110 @@ test('Notification endpoints security, ownership, unread counts, and broadcast a
       .get('/api/v1/notifications/unread-count')
       .set('Authorization', `Bearer ${user1Token}`);
     assert.equal(countRes.body.data.unreadCount, 1);
+  });
+
+  await t.test('Socket.IO authenticates JWT connections and emits real-time notification events', async (st) => {
+    const httpServer = http.createServer(app);
+    const io = initSocket(httpServer);
+
+    await new Promise((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
+    const { port } = httpServer.address();
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    st.after(async () => {
+      await new Promise((resolve) => io.close(() => resolve()));
+      if (httpServer.listening) {
+        await new Promise((resolve) => httpServer.close(() => resolve()));
+      }
+    });
+
+    // Unauthenticated socket handshake is rejected
+    const unauth = await connectSocketViaPolling(baseUrl, null);
+    assert.ok(unauth.handshakePackets.some((p) => p.startsWith('44')));
+
+    // Authenticated user-1 and user-2 sockets connect cleanly
+    const user1Socket = await connectSocketViaPolling(baseUrl, { token: user1Token });
+    assert.ok(user1Socket.handshakePackets.some((p) => p.startsWith('40')));
+
+    const user2Token = signToken('user-2', 'user');
+    const user2Socket = await connectSocketViaPolling(baseUrl, { token: user2Token });
+    assert.ok(user2Socket.handshakePackets.some((p) => p.startsWith('40')));
+
+    // 1) createNotification emits notification:new + notification:count only to target user room
+    const created = await notificationService.createNotification({
+      userId: 'user-1',
+      title: 'Socket Direct',
+      message: 'Real-time notification',
+      category: 'COURSE',
+      link: '/courses/c1',
+    });
+
+    const newEvents = parseSocketEvents(await user1Socket.pollEvents());
+    assert.equal(newEvents[0].event, 'notification:new');
+    assert.equal(newEvents[0].data.id, created.id);
+    assert.equal(newEvents[1].event, 'notification:count');
+    assert.equal(newEvents[1].data.unreadCount, 2);
+
+    // Emit a follow-up to user-2 and verify user-2 only received its own notification (not user-1's)
+    const user2Notif = await notificationService.createNotification({
+      userId: 'user-2',
+      title: 'For User 2 Only',
+      message: 'Room isolation check',
+      category: 'SYSTEM',
+    });
+    const user2Events = parseSocketEvents(await user2Socket.pollEvents());
+    assert.equal(user2Events.length, 2);
+    assert.equal(user2Events[0].event, 'notification:new');
+    assert.equal(user2Events[0].data.id, user2Notif.id);
+    assert.equal(user2Events[1].event, 'notification:count');
+    // user-2 already had notif-3 (unread) + earlier broadcast (unread) + user2Notif = 3
+    assert.equal(user2Events[1].data.unreadCount, 3);
+
+    // 2) Admin broadcast emits notification:broadcast + updated unread count
+    const broadcastRes = await request(app)
+      .post('/api/admin/notifications/broadcast')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        title: 'Live Broadcast',
+        message: 'Check updates',
+        category: 'SYSTEM',
+        roles: ['user'],
+      });
+    assert.equal(broadcastRes.status, 201);
+
+    const broadcastEvents = parseSocketEvents(await user1Socket.pollEvents());
+    assert.equal(broadcastEvents[0].event, 'notification:broadcast');
+    assert.equal(broadcastEvents[0].data.title, 'Live Broadcast');
+    assert.equal(broadcastEvents[1].event, 'notification:count');
+    assert.equal(broadcastEvents[1].data.unreadCount, 3);
+
+    const user2BroadcastEvents = parseSocketEvents(await user2Socket.pollEvents());
+    assert.equal(user2BroadcastEvents[0].event, 'notification:broadcast');
+    assert.equal(user2BroadcastEvents[0].data.title, 'Live Broadcast');
+    assert.equal(user2BroadcastEvents[1].event, 'notification:count');
+    assert.equal(user2BroadcastEvents[1].data.unreadCount, 4);
+
+    // 3) Marking read emits notification:read + decremented count
+    const markReadRes = await request(app)
+      .patch(`/api/notifications/${created.id}/read`)
+      .set('Authorization', `Bearer ${user1Token}`);
+    assert.equal(markReadRes.status, 200);
+
+    const readEvents = parseSocketEvents(await user1Socket.pollEvents());
+    assert.equal(readEvents[0].event, 'notification:read');
+    assert.equal(readEvents[0].data.id, created.id);
+    assert.equal(readEvents[1].event, 'notification:count');
+    assert.equal(readEvents[1].data.unreadCount, 2);
+
+    // 4) Mark all read emits notification:read-all + 0 count
+    const markAllRes = await request(app)
+      .patch('/api/notifications/read-all')
+      .set('Authorization', `Bearer ${user1Token}`);
+    assert.equal(markAllRes.status, 200);
+
+    const readAllEvents = parseSocketEvents(await user1Socket.pollEvents());
+    assert.equal(readAllEvents[0].event, 'notification:read-all');
+    assert.equal(readAllEvents[1].event, 'notification:count');
+    assert.equal(readAllEvents[1].data.unreadCount, 0);
   });
 });

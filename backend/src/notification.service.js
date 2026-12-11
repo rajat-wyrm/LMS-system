@@ -1,13 +1,6 @@
 const { prisma } = require('./config/db');
 const logger = require('./utils/logger');
-
-let emitToUser = () => {};
-let emitToUsers = () => {};
-try {
-  ({ emitToUser, emitToUsers } = require('./socket.service'));
-} catch (err) {
-  logger.warn({ err }, 'Socket.IO notification emitter unavailable; continuing without real-time push');
-}
+const { emitToUser, emitToUsers } = require('./socket.service');
 
 const NOTIFICATION_CATEGORIES = [
   'COURSE',

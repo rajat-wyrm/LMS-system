@@ -9,7 +9,7 @@ import {
 } from "react";
 import { useAuth } from "@/store/AuthContext";
 import { notificationApi, type NotificationItem } from "@/api/notification.api";
-import { connectSocket, disconnectSocket } from "../../lib/socket";
+import { connectSocket, disconnectSocket } from "@/lib/socket";
 
 interface NotificationContextValue {
   notifications: NotificationItem[];
