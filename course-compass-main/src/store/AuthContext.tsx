@@ -6,7 +6,7 @@ interface User {
   name: string;
   email: string;
   role: string;
-    bio?: string | null;
+  bio?: string | null;
   avatar?: string | null;
 }
 
