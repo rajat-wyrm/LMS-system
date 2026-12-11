@@ -12,6 +12,7 @@ const setupSwagger = require("./docs/swagger");
 const redisClient = require("./services/redis.service");
 const { prisma } = require("./config/db");
 const requestLogger = require("./middlewares/requestLogger");
+const tutorRoutesV1 = require("./routes/v1/tutor.routes");
 
 // Background Cron Jobs
 const { initScheduledCoursePublisher } = require("./jobs/coursePublisher");
@@ -205,7 +206,7 @@ app.get("/health", async (req, res) => {
     });
   }
 });
-
+app.use("/api/v1/tutor", tutorRoutesV1);
 // ============================================================
 // 404 HANDLER
 // ============================================================
@@ -229,4 +230,5 @@ app.use((req, res, next) => {
 app.use(errorHandler);
 
 module.exports = app;
+
 
