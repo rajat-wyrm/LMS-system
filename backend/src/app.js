@@ -12,7 +12,6 @@ const setupSwagger = require("./docs/swagger");
 const redisClient = require("./services/redis.service");
 const { prisma } = require("./config/db");
 const requestLogger = require("./middlewares/requestLogger");
-const tutorRoutesV1 = require("./routes/v1/tutor.routes");
 
 // Background Cron Jobs
 const { initScheduledCoursePublisher } = require("./jobs/coursePublisher");
@@ -20,7 +19,9 @@ const { initScheduledCoursePublisher } = require("./jobs/coursePublisher");
 const app = express();
 
 // Initialize Cron Job
-initScheduledCoursePublisher();
+if (process.env.NODE_ENV !== "test") {
+  app.locals.coursePublisherTask = initScheduledCoursePublisher();
+}
 
 // ============================================================
 // Swagger Documentation
@@ -138,6 +139,7 @@ const reviewRoutesV1 = require("./routes/v1/review.routes");
 const analyticsRoutes = require("./analytics/analytics.routes");
 const auditRoutes = require("./routes/v1/audit.routes");
 const tutorRoutesV1 = require("./routes/v1/tutor.routes");
+const notificationRoutesV1 = require("./notification.routes");
 
 // ============================================================
 // V1 API Routes
@@ -156,6 +158,7 @@ app.use("/api/v1/reviews", reviewRoutesV1);
 app.use("/api/v1/analytics", analyticsRoutes);
 app.use("/api/v1/audit-logs", auditRoutes);
 app.use("/api/v1/tutor", tutorRoutesV1);
+app.use("/api/v1/notifications", notificationRoutesV1);
 
 // ============================================================
 // BACKWARD COMPATIBILITY ROUTES
@@ -172,6 +175,7 @@ app.use("/api/wishlist", wishlistRoutesV1);
 app.use("/api/categories", categoryRoutesV1);
 app.use("/api/reviews", reviewRoutesV1);
 app.use("/api/analytics", analyticsRoutes);
+app.use("/api/notifications", notificationRoutesV1);
 
 // ============================================================
 // Default Route
@@ -208,7 +212,7 @@ app.get("/health", async (req, res) => {
     });
   }
 });
-app.use("/api/v1/tutor", tutorRoutesV1);
+
 // ============================================================
 // 404 HANDLER
 // ============================================================
@@ -232,12 +236,4 @@ app.use((req, res, next) => {
 app.use(errorHandler);
 
 module.exports = app;
-```js
-app.use("/api/notifications", notificationRoutesV1);
-```
-
-//No other changes to `app.js` are required — CORS, auth, rate limiting, and the
-//error handler are all already shared by every route in the app, including this
-//one. The admin broadcast endpoint lives under the existing `adminRoutesV1`
-//router (see `admin.routes.patch.md`), so it is already mounted.
 

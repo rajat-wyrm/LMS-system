@@ -4,8 +4,8 @@ const {
   getUnreadCount,
   markRead,
   markAllRead,
-} = require('../../controllers/notification.controller');
-const { protect } = require('../../middlewares/auth.middleware');
+} = require('./notification.controller');
+const { protect } = require('./middlewares/auth.middleware');
 
 const router = express.Router();
 
