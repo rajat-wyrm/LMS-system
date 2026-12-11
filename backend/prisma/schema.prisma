@@ -25,7 +25,6 @@ model User {
   instructorReviewResponses Review[]       @relation("InstructorReviewResponses")
   reviewModeratedBy         Review[]       @relation("ReviewModeratedBy")
   auditLogs                 AuditLog[]
-  notifications             Notification[]
 }
 
 model Course {
@@ -227,27 +226,6 @@ enum CourseStatus {
   approved
   rejected
 }
-
-enum EnrollmentStatus {
-  active
-  completed
-  dropped
-}
-
-enum ReviewStatus {
-  pending
-  approved
-  rejected
-  removed
-}
-
-enum ReviewReportStatus {
-  pending
-  reviewed
-  dismissed
-  resolved
-}
-
 model Notification {
   id          String               @id @default(cuid())
   userId      String?

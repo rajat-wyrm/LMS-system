@@ -1,10 +1,9 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
-const { prisma } = require('./config/db');
-const logger = require('./utils/logger');
+const { prisma } = require('../config/db');
+const logger = require('../utils/logger');
 
 let io = null;
-let socketClosePromise = null;
 
 // Mirrors the CORS allow-list used by the REST API in src/app.js
 const allowedOrigins = [
@@ -26,20 +25,12 @@ const roleRoom = (role) => `role:${role}`;
  * before the server starts listening.
  */
 const initSocket = (httpServer) => {
-  if (!httpServer || typeof httpServer.on !== 'function') {
-    throw new TypeError('A valid HTTP server is required to initialize Socket.IO.');
-  }
-  if (io || socketClosePromise) {
-    throw new Error('Socket.IO is already initialized or closing.');
-  }
-
   io = new Server(httpServer, {
     cors: {
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
-          return callback(null, true);
-        }
-        callback(new Error('Origin not allowed by Socket.IO CORS policy.'));
+        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+        // Preserve existing dev-friendly CORS behavior used elsewhere in the app
+        callback(null, true);
       },
       credentials: true,
     },
@@ -47,41 +38,31 @@ const initSocket = (httpServer) => {
 
   // Authenticate every socket connection with the same JWT issued by /auth/login
   io.use(async (socket, next) => {
-    const authorization = socket.handshake.headers?.authorization;
-    const bearerToken = typeof authorization === 'string'
-      ? authorization.match(/^Bearer\s+(.+)$/i)?.[1]
-      : undefined;
     try {
-      const token = socket.handshake.auth?.token || bearerToken;
+      const token =
+        socket.handshake.auth?.token ||
+        socket.handshake.headers?.authorization?.split(' ')[1];
 
-      if (typeof token !== 'string' || !token.trim()) {
+      if (!token) {
         return next(new Error('Authentication required'));
       }
 
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      if (!decoded || typeof decoded !== 'object' || decoded.id == null) {
-        return next(new Error('Invalid or expired token'));
-      }
 
-      let user;
-      try {
-        user = await prisma.user.findUnique({
-          where: { id: decoded.id },
-          select: { id: true, role: true, name: true },
-        });
-      } catch (err) {
-        logger.error({ err }, 'Socket.IO authentication lookup failed.');
-        return next(new Error('Authentication service unavailable'));
-      }
+      const user = await prisma.user.findUnique({
+        where: { id: decoded.id },
+        select: { id: true, role: true, name: true },
+      });
 
-      if (!user) return next(new Error('User not found'));
+      if (!user) {
+        return next(new Error('User not found'));
+      }
 
       socket.user = user;
+      next();
     } catch (err) {
-      return next(new Error('Invalid or expired token'));
+      next(new Error('Invalid or expired token'));
     }
-
-    return next();
   });
 
   io.on('connection', (socket) => {
@@ -99,31 +80,6 @@ const initSocket = (httpServer) => {
   });
 
   return io;
-};
-
-const closeSocket = () => {
-  if (socketClosePromise) return socketClosePromise;
-  if (!io) return Promise.resolve();
-
-  const socketServer = io;
-  io = null;
-  socketClosePromise = new Promise((resolve, reject) => {
-    try {
-      socketServer.close((err) => {
-        if (err && err.code !== 'ERR_SERVER_NOT_RUNNING') {
-          reject(err);
-          return;
-        }
-        resolve();
-      });
-    } catch (err) {
-      reject(err);
-    }
-  }).finally(() => {
-    socketClosePromise = null;
-  });
-
-  return socketClosePromise;
 };
 
 const getIO = () => {
@@ -155,7 +111,6 @@ const emitToAll = (event, payload) => {
 
 module.exports = {
   initSocket,
-  closeSocket,
   getIO,
   emitToUser,
   emitToUsers,

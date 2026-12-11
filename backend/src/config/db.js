@@ -35,7 +35,7 @@ const connectDB = async () => {
     logger.info(`Database Read-Replica Ready: ${!!process.env.DATABASE_URL_REPLICA}`);
   } catch (error) {
     logger.error({ err: error }, 'Database connection error');
-    throw error;
+    process.exit(1);
   }
 };
 
