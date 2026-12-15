@@ -1825,5 +1825,3 @@ exports.getApprovedCertificates = async (req, res, next) => {
     next(error);
   }
 };
-
-

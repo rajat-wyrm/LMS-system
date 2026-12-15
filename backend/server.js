@@ -1,8 +1,10 @@
 require('dotenv').config();
+const http = require('http');
 const app = require('./src/app');
 // Initialize workers
 // require('./src/workers/email.worker');
 const { connectDB, prisma } = require('./src/config/db');
+const { initSocket } = require('./src/socket.service');
 
 const logger = require('./src/utils/logger');
 const redisClient = require('./src/services/redis.service');
@@ -12,15 +14,16 @@ let server;
 
 connectDB()
   .then(() => {
-    server = app.listen(PORT, () => {
+    const httpServer = http.createServer(app);
+    initSocket(httpServer);
+
+    server = httpServer.listen(PORT, () => {
       logger.info(`Server is running on port ${PORT}`);
+      logger.info('Socket.IO real-time notifications enabled');
     });
   })
   .catch((err) => {
-    logger.error(
-      { err },
-      'Failed to connect to database. Server not started.'
-    );
+    logger.error({ err }, 'Failed to connect to database. Server not started.');
   });
 
 // Graceful Shutdown Handler
@@ -46,5 +49,5 @@ const gracefulShutdown = async (signal) => {
   }
 };
 
-process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));

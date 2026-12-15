@@ -285,9 +285,6 @@ exports.updateEnrollmentMentor = async (req, res, next) => {
   }
 };
 
-
-
-
 // @desc    Sync progress and playback positions (offline-first sync)
 // @route   PUT /api/enrollments/:courseId/sync
 // @access  Private
