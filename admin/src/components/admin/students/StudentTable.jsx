@@ -78,14 +78,10 @@ const getStatusBadge = (status) => {
 };
 
 const deriveLastActive = (student) => student.lastActive || '—';
-const deriveCertificates = (student) => Number(student.certificates || 0);
-const deriveStreak = (student) => student.streak ?? '—';
 
-const deriveCertificates = (student) =>
-  student.certificates ?? Math.max(0, Math.floor((student.progress ?? 0) / 25));
+const deriveCertificates = (student) => Number(student.certificates ?? 0);
 
-const deriveStreak = (student) =>
-  student.streak ?? Math.max(1, Math.floor((student.progress ?? 0) / 12));
+const deriveStreak = (student) => student.streak ?? null;
 
 const StudentTable = ({ students = [], onViewProfile, onNotify, onEdit, onDelete }) => {
   const [activeDropdownId, setActiveDropdownId] = useState(null);
@@ -338,7 +334,8 @@ const StudentTable = ({ students = [], onViewProfile, onNotify, onEdit, onDelete
                     <div className="flex items-center gap-1.5">
                       <MdLocalFireDepartment size={16} className="text-[#F59E0B]" />
                       <span className="text-xs font-semibold admin-text-primary">
-                        {deriveStreak(student)}d
+                        {deriveStreak(student) == null || deriveStreak(student) === '' ? '—'
+                          : `${deriveStreak(student)}d`}
                       </span>
                     </div>
                   </td>
