@@ -25,6 +25,8 @@ model User {
   instructorReviewResponses Review[]       @relation("InstructorReviewResponses")
   reviewModeratedBy         Review[]       @relation("ReviewModeratedBy")
   auditLogs                 AuditLog[]
+  learningActivities        LearningActivity[]
+  Notifications             Notification[]
 }
 
 model Course {
@@ -208,6 +210,18 @@ model AuditLog {
   @@index([createdAt])
 }
 
+model LearningActivity {
+  id            String       @id @default(cuid())
+  userId        String
+  activityDate  DateTime     @db.Date
+  createdAt     DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, activityDate])
+  @@index([userId, activityDate])
+}
+
 enum Role {
   user
   instructor
@@ -219,6 +233,26 @@ enum UserStatus {
   approved
   rejected
   suspended
+}
+
+enum EnrollmentStatus {
+  active
+  completed
+  dropped
+}
+
+enum ReviewStatus {
+  pending
+  approved
+  rejected
+  removed
+}
+
+enum ReviewReportStatus {
+  pending
+  reviewed
+  dismissed
+  resolved
 }
 
 enum CourseStatus {

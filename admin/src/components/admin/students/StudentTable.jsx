@@ -83,7 +83,15 @@ const deriveCertificates = (student) => Number(student.certificates ?? 0);
 
 const deriveStreak = (student) => student.streak ?? null;
 
-const StudentTable = ({ students = [], onViewProfile, onNotify, onEdit, onDelete }) => {
+const StudentTable = ({
+  students = [],
+  onViewProfile,
+  onNotify,
+  onEdit,
+  onDelete,
+  hasFilters = false,
+  onClearFilters,
+}) => {
   const [activeDropdownId, setActiveDropdownId] = useState(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
