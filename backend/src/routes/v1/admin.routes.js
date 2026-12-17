@@ -31,6 +31,10 @@ const {
   getPendingCertificates,
   getApprovedCertificates,
   approveCertificate,
+
+  // Persistent Admin Settings
+  getAdminSettings,
+  updateAdminSettings,
 } = require("../../controllers/admin.controller");
 
 const {
@@ -84,6 +88,15 @@ router
 router
   .route("/dashboard/student-growth")
   .get(getStudentGrowth);
+
+// =====================================================
+// PERSISTENT ADMIN SETTINGS
+// =====================================================
+
+router
+  .route("/settings")
+  .get(getAdminSettings)
+  .put(updateAdminSettings);
 
 // =====================================================
 // USER MANAGEMENT
@@ -146,44 +159,6 @@ router
 // =====================================================
 // REVIEW MODERATION
 // =====================================================
-//
-// Base URL:
-// /api/v1/admin
-//
-// Therefore:
-//
-// GET   /api/v1/admin/reviews
-// PATCH /api/v1/admin/reviews/:reviewId
-//
-// Optional:
-// GET /api/v1/admin/reviews?status=pending
-// GET /api/v1/admin/reviews?status=approved
-// GET /api/v1/admin/reviews?status=rejected
-//
-// Body for PATCH:
-//
-// {
-//   "status": "approved"
-// }
-//
-// or
-//
-// {
-//   "status": "rejected"
-// }
-//
-// or
-//
-// {
-//   "status": "pending"
-// }
-//
-// These routes are already protected by:
-//
-// protect
-// authorize("admin")
-//
-// =====================================================
 
 router
   .route("/reviews")
@@ -195,14 +170,6 @@ router
 
 // =====================================================
 // REVIEW REPORT MANAGEMENT
-// =====================================================
-//
-// GET:
-// /api/v1/admin/reviews/reports
-//
-// PATCH:
-// /api/v1/admin/reviews/reports/:reportId
-//
 // =====================================================
 
 router
@@ -218,4 +185,3 @@ router
 // =====================================================
 
 module.exports = router;
-

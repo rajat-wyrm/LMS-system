@@ -36,6 +36,8 @@ const Settings = () => {
     settings,
     accent,
     dirty,
+    loading,
+    loadError,
     updateProfile,
     updateQuickPrefs,
     updateNotifPrefs,
@@ -67,10 +69,16 @@ const Settings = () => {
     setTimeout(() => setToast((t) => ({ ...t, show: false })), 3000);
   }, []);
 
-  const handleSave = useCallback(() => {
-    saveAll();
+  const handleSave = useCallback(async () => {
+  if (loading) return;
+
+  try {
+    await saveAll();
     showToast('Settings saved successfully!');
-  }, [saveAll, showToast]);
+  } catch (error) {
+    showToast(error.message || 'Failed to save settings');
+  }
+}, [saveAll, showToast, loading]);
 
   const handleSecurityCenter = useCallback(() => {
     setActiveTab('security');
@@ -134,6 +142,17 @@ const Settings = () => {
 
   return (
     <div className="space-y-6 md:space-y-8 animate-fade-in relative z-10 pb-16 min-h-full rounded-2xl p-4 md:p-6 border border-border shadow-sm bg-card/60 backdrop-blur-xl font-body">
+      {loading && (
+  <p className="text-sm text-muted-foreground">
+    Loading settings...
+  </p>
+)}
+
+{loadError && (
+  <p className="text-sm text-red-500">
+    Could not load saved settings: {loadError}
+  </p>
+)}
       <SettingsHero
         onSave={handleSave}
         onSecurityCenter={handleSecurityCenter}

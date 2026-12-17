@@ -21,7 +21,7 @@ const DEFAULT_TEACHERS = [
   { id: 5, name: 'Katrina Kaif' }
 ];
 
-const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit }) => {
+
 const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], categories = [] }) => {
   const panelRef = useFocusTrap(isOpen, onClose);
   const [form, setForm] = useState({
@@ -293,7 +293,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
 
   const set = (key) => (e) => setForm(prev => ({ ...prev, [key]: e.target.value }));
 
-  const filteredTeachers = teachers.filter(t => 
+  const filteredTeachers = teachers.filter(t =>
     t.name.toLowerCase().includes(searchTeacherQuery.toLowerCase())
   );
 
@@ -348,12 +348,12 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
 
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto px-8 py-7 space-y-7 custom-scrollbar">
-              
+
               {/* ── SECTION: MEDIA UPLOAD & PROGRESS INDICATOR (ISSUE #105 FIX) ── */}
               <div>
                 <label className={labelCls}>Course Media / Attachment (Image, Video, PDF)</label>
                 <div className="relative w-full rounded-2xl border-2 border-dashed border-purple-500/30 hover:border-purple-500/60 bg-purple-500/5 p-4 flex flex-col items-center justify-center text-gray-400 transition-all">
-                  
+
                   {/* Uploading Progress State */}
                   {isUploading ? (
                     <div className="w-full py-4 px-2 flex flex-col items-center">
@@ -363,16 +363,24 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
                       </div>
                       {/* Progress Bar */}
                       <div className="w-full bg-white/10 rounded-full h-2.5 overflow-hidden">
-                        <div 
-                          className="bg-gradient-to-r from-purple-500 to-blue-500 h-2.5 rounded-full transition-all duration-200" 
+                                                <div
+                          className="bg-gradient-to-r from-purple-500 to-blue-500 h-2.5 rounded-full transition-all duration-200"
                           style={{ width: `${uploadProgress}%` }}
-                    )}
-                    <input type="file" accept="image/*" onChange={handleImageUpload} className="absolute inset-0 opacity-0 cursor-pointer" />
-                  </label>
-                </motion.div>
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+                                        <input
+                      type="file"
+                      accept="image/*,video/*,application/pdf"
+                      onChange={handleFileUpload}
+                      className="absolute inset-0 opacity-0 cursor-pointer"
+                    />
+                  </div>
+                </div>
 
                 {/* ── SECTION 2: BASIC INFORMATION ── */}
-                <motion.div 
+                <motion.div
                   variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}
                   className="space-y-5"
                 >
@@ -440,7 +448,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
                 </motion.div>
 
                 {/* ── SECTION 3: COURSE DETAILS ── */}
-                <motion.div 
+                <motion.div
                   variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}
                   className="space-y-5"
                 >
@@ -511,26 +519,14 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
                           placeholder="e.g. English"
                           className={`${inputCls} pl-11`}
                         />
-                      </div>
-                      <span className="text-[11px] text-gray-400 mt-2">Uploading file... please wait.</span>
+
+                                           </div>
                     </div>
-                  ) : uploadError ? (
-                    /* Failure & Retry State */
-                    <div className="flex flex-col items-center py-2 text-center">
-                      <MdErrorOutline size={32} className="text-red-400 mb-1" />
-                      <span className="text-xs text-red-400 font-bold">{uploadError}</span>
-                      <button
-                        type="button"
-                        onClick={handleRetryUpload}
-                        className="mt-3 px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all"
-                      >
-                        <MdRefresh size={16} /> Retry Upload
-                      </button>
                   </div>
                 </motion.div>
 
                 {/* ── SECTION 4: TEACHER ASSIGNMENT ── */}
-                <motion.div 
+                <motion.div
                   variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}
                   className="space-y-4"
                 >
@@ -600,26 +596,9 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
                         )}
                       </AnimatePresence>
                     </div>
-                  ) : avatarPreview ? (
-                    /* Uploaded Image Preview */
-                    <div className="w-full h-36 relative rounded-xl overflow-hidden group">
-                      <img src={avatarPreview} alt="Preview" className="w-full h-full object-cover" />
-                      <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        <span className="text-xs text-white font-medium">Click to replace</span>
-                      </div>
-                      <input type="file" accept="image/*,video/*,application/pdf" onChange={handleFileUpload} className="absolute inset-0 opacity-0 cursor-pointer" />
-                    </div>
-                  ) : (
-                    /* Default Dropzone */
-                    <label className="flex flex-col items-center justify-center cursor-pointer py-4 w-full">
-                      <MdUploadFile size={36} className="text-purple-400/80 mb-2" />
-                      <span className="text-sm font-bold text-white">Upload Image, Video, or PDF</span>
-                      <span className="text-[11px] text-gray-500 mt-1">Shows live upload % with retry support</span>
-                      <input type="file" accept="image/*,video/*,application/pdf" onChange={handleFileUpload} className="absolute inset-0 opacity-0 cursor-pointer" />
-                    </label>
-                  )}
+
                 </div>
-              </div>
+              </motion.div>
 
               {/* ── SECTION 1: BASIC INFO ── */}
               <div className="space-y-4">
