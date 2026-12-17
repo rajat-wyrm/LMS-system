@@ -1,7 +1,5 @@
 const cron = require('node-cron');
-const { PrismaClient } = require('@prisma/client');
-
-const prisma = new PrismaClient();
+const { prisma } = require('../config/db');
 
 const initScheduledCoursePublisher = () => {
   // Har 1 minute me check karega (* * * * *)

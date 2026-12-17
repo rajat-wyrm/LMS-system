@@ -17,6 +17,7 @@ const AnalyticsHero = ({
   onDateRangeChange,
   onExport,
   onGenerateReport,
+  exportDisabled = false,
 }) => {
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -131,10 +132,11 @@ const AnalyticsHero = ({
 
           <motion.button
             type="button"
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.98 }}
+            whileHover={exportDisabled ? undefined : { y: -2 }}
+            whileTap={exportDisabled ? undefined : { scale: 0.98 }}
             onClick={onExport}
-            className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold admin-text-primary border border-[var(--admin-border)] transition-all hover:border-[#3B82F6]/50 bg-[var(--admin-surface-raised)]"
+            disabled={exportDisabled}
+            className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold admin-text-primary border border-[var(--admin-border)] transition-all hover:border-[#3B82F6]/50 bg-[var(--admin-surface-raised)] disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <MdFileDownload size={20} className="text-[#3B82F6]" />
             Export
@@ -142,10 +144,11 @@ const AnalyticsHero = ({
 
           <motion.button
             type="button"
-            whileHover={{ y: -2, boxShadow: '0 12px 40px rgba(59,130,246,0.4)' }}
-            whileTap={{ scale: 0.98 }}
+            whileHover={exportDisabled ? undefined : { y: -2, boxShadow: '0 12px 40px rgba(59,130,246,0.4)' }}
+            whileTap={exportDisabled ? undefined : { scale: 0.98 }}
             onClick={onGenerateReport}
-            className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-white border border-white/10"
+            disabled={exportDisabled}
+            className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-semibold text-white border border-white/10 disabled:opacity-50 disabled:cursor-not-allowed"
             style={{
               background: 'linear-gradient(135deg, #3B82F6 0%, #8B5CF6 100%)',
             }}

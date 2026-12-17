@@ -101,7 +101,7 @@ const exportReport = async (req, res, next) => {
     const { type } = req.query;
 
     // Validate missing or empty type query param
-    if (!type || type.trim() === '') {
+    if (!type || typeof type !== 'string' || type.trim() === '') {
       throw new AppError(
         'Report type is required. Allowed values are: dashboard, course, user, enrollment, progress',
         400,

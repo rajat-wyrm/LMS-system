@@ -7,7 +7,7 @@
  */
 const escapeCSV = (val) => {
   if (val === null || val === undefined) return '';
-  let str = String(val);
+  let str = val instanceof Date ? val.toISOString() : String(val);
   if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
     str = str.replace(/"/g, '""');
     return `"${str}"`;

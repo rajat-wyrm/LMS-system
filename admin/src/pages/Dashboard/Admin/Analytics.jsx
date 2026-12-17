@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { exportToCSV } from '../../../utils/export';
 import AnalyticsHero from '../../../components/admin/analytics/AnalyticsHero';
 import AnalyticsKpiRow from '../../../components/admin/analytics/AnalyticsKpiRow';
@@ -12,89 +12,125 @@ import EngagementOverview from '../../../components/admin/analytics/EngagementOv
 import LearnerSatisfactionTrendsCard from '../../../components/admin/analytics/LearnerSatisfactionTrendsCard';
 import { apiFetch } from '../../../api/config';
 
+export function buildAnalyticsQuery(dateRange, now = new Date()) {
+  if (!dateRange || dateRange === 'All Time') return '';
+  const end = new Date(now);
+  const start = new Date(now);
+
+  switch (dateRange) {
+    case 'Today':
+      start.setHours(0, 0, 0, 0);
+      break;
+    case 'Last 7 Days':
+      start.setDate(start.getDate() - 7);
+      break;
+    case 'Last 30 Days':
+      start.setDate(start.getDate() - 30);
+      break;
+    case 'Last 6 Months':
+      start.setMonth(start.getMonth() - 6);
+      break;
+    default:
+      return '';
+  }
+
+  return `?startDate=${encodeURIComponent(start.toISOString())}&endDate=${encodeURIComponent(end.toISOString())}`;
+}
+
+function toRangeSlug(dateRange) {
+  return String(dateRange || 'all-time')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
 const Analytics = () => {
   const [dateRange, setDateRange] = useState('Last 6 Months');
   const [analyticsData, setAnalyticsData] = useState(null);
+  const [loadedRange, setLoadedRange] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [fetchError, setFetchError] = useState('');
+  const requestIdRef = useRef(0);
+  const abortControllerRef = useRef(null);
 
-  const fetchAnalytics = useCallback(async () => {
+  const fetchAnalytics = useCallback(async (targetRange) => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const requestId = ++requestIdRef.current;
+
     setLoading(true);
     try {
-      const now = new Date();
-      const endDate = new Date(now);
-      endDate.setHours(23, 59, 59, 999);
-      const startDate = new Date(now);
-      switch (dateRange) {
-        case 'Today':
-          startDate.setHours(0, 0, 0, 0);
-          break;
-        case 'Last 7 Days':
-          startDate.setDate(startDate.getDate() - 6);
-          startDate.setHours(0, 0, 0, 0);
-          break;
-        case 'Last 30 Days':
-          startDate.setDate(startDate.getDate() - 29);
-          startDate.setHours(0, 0, 0, 0);
-          break;
-        case 'Last 6 Months':
-          startDate.setDate(1);
-          startDate.setMonth(startDate.getMonth() - 5);
-          startDate.setHours(0, 0, 0, 0);
-          break;
-        case 'All Time':
-          startDate.setTime(0);
-          break;
-        default:
-          startDate.setDate(1);
-          startDate.setMonth(startDate.getMonth() - 5);
-          startDate.setHours(0, 0, 0, 0);
-      }
-      const params = new URLSearchParams({
-        startDate: startDate.toISOString(),
-        endDate: endDate.toISOString(),
-        range: dateRange,
+      const query = buildAnalyticsQuery(targetRange);
+      const data = await apiFetch(`/admin/analytics${query}`, {
+        signal: controller.signal,
       });
-      const response = await apiFetch(`/admin/analytics?${params.toString()}`);
-      setAnalyticsData(response.data || null);
-      setFetchError('');
+      if (controller.signal.aborted || requestId !== requestIdRef.current) {
+        return;
+      }
+      setAnalyticsData(data.data);
+      setLoadedRange(targetRange);
     } catch (err) {
+      if (err?.name === 'AbortError' || controller.signal.aborted || requestId !== requestIdRef.current) {
+        return;
+      }
       console.error('Analytics fetch failed:', err);
-      setAnalyticsData(null);
-      setFetchError(err.message || 'Unable to load analytics. Please try again.');
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [dateRange]);
+  }, []);
 
-  useEffect(() => { fetchAnalytics(); }, [fetchAnalytics]);
+  useEffect(() => {
+    fetchAnalytics(dateRange);
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, [dateRange, fetchAnalytics]);
 
-  const kpi = analyticsData?.kpiSummary || (fetchError ? { revenue: { value: '—' }, students: { value: '—' }, activeUsers: { value: '—' }, completionRate: { value: '—' } } : null);
+  const isDataFresh = Boolean(analyticsData) && !loading && loadedRange === dateRange;
+  const exportDisabled = !isDataFresh;
+  const kpi = analyticsData?.kpiSummary;
   const heroStats = {
-    revenueGrowth: kpi ? `${kpi.revenue.value} total` : 'Loading...',
-    studentGrowth: kpi ? `${kpi.students.value} students` : 'Loading...'
+    revenueGrowth: isDataFresh && kpi ? `${kpi.revenue.value} total` : 'Loading...',
+    studentGrowth: isDataFresh && kpi ? `${kpi.students.value} students` : 'Loading...'
   };
 
   const handleExport = () => {
-    if (!analyticsData) return;
-    const rows = [];
-    const append = (section, value) => {
-      const flatten = (item, path = '') => {
-        if (Array.isArray(item)) {
-          item.forEach((entry, index) => flatten(entry, path ? `${path}[${index + 1}]` : String(index + 1)));
-        } else if (item && typeof item === 'object') {
-          Object.entries(item).forEach(([key, entry]) => flatten(entry, path ? `${path}.${key}` : key));
-        } else {
-          rows.push({ section, field: path, value: item ?? '' });
-        }
-      };
-      flatten(value);
-    };
-    Object.entries(analyticsData).forEach(([section, value]) => append(section, value));
-    exportToCSV(rows, ['section', 'field', 'value'], `platform-analytics-${dateRange.toLowerCase().replaceAll(' ', '-')}.csv`);
+    if (exportDisabled || !kpi) return;
+    const slug = toRangeSlug(loadedRange);
+    exportToCSV(
+      [
+        { Metric: 'Total Revenue', Value: kpi.revenue.value },
+        { Metric: 'Total Students', Value: kpi.students.value },
+        { Metric: 'Active Users', Value: kpi.activeUsers.value },
+        { Metric: 'Completion Rate', Value: kpi.completionRate.value },
+      ],
+      ['Metric', 'Value'],
+      `platform-analytics-${slug}-report.csv`
+    );
   };
 
-  const handleGenerateReport = () => handleExport();
+  const handleGenerateReport = () => {
+    if (exportDisabled || !analyticsData || !kpi) return;
+    const slug = toRangeSlug(loadedRange);
+    exportToCSV(
+      [{
+        reportDate: new Date().toISOString().split('T')[0],
+        dateRange: loadedRange,
+        revenue: kpi.revenue.value,
+        students: kpi.students.value,
+        activeUsers: kpi.activeUsers.value,
+        completionRate: kpi.completionRate.value,
+      }],
+      ['reportDate', 'dateRange', 'revenue', 'students', 'activeUsers', 'completionRate'],
+      `lms-analytics-summary-${slug}-report.csv`
+    );
+  };
 
   return (
     <div className="space-y-6 md:space-y-8 animate-fade-in relative z-10 pb-16 min-h-full rounded-2xl p-4 md:p-6 border border-border shadow-sm bg-card/60 backdrop-blur-xl font-body">
@@ -105,13 +141,8 @@ const Analytics = () => {
         onDateRangeChange={setDateRange}
         onExport={handleExport}
         onGenerateReport={handleGenerateReport}
+        exportDisabled={exportDisabled}
       />
-
-      {fetchError && (
-        <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-600">
-          Analytics could not be loaded: {fetchError}
-        </div>
-      )}
 
       <AnalyticsKpiRow kpiData={kpi} loading={loading} />
 
@@ -130,7 +161,7 @@ const Analytics = () => {
       <EngagementOverview metrics={analyticsData?.engagementOverview} loading={loading} />
 
       <div className="grid grid-cols-1">
-        <LearnerSatisfactionTrendsCard satisfactionData={analyticsData?.satisfactionData || (fetchError ? { daily: [], weekly: [], monthly: [], quarterly: [] } : undefined)} isLoading={loading} />
+        <LearnerSatisfactionTrendsCard satisfactionData={analyticsData?.satisfactionData} isLoading={loading} />
       </div>
     </div>
   );

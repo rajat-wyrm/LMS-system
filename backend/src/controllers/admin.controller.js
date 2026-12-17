@@ -18,6 +18,382 @@ const formatRevenue = (n) => {
   return `₹${n}`;
 };
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+const sumPlaybackSeconds = (playbackPositions) => {
+  if (
+    !playbackPositions ||
+    typeof playbackPositions !== "object" ||
+    Array.isArray(playbackPositions)
+  ) {
+    return 0;
+  }
+  return Object.values(playbackPositions).reduce((sum, val) => {
+    const n = Number(val);
+    return Number.isFinite(n) && n > 0 ? sum + n : sum;
+  }, 0);
+};
+
+const getUtcWeekStart = (dateInput) => {
+  const d = new Date(dateInput);
+  const day = d.getUTCDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  return new Date(
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + diff),
+  );
+};
+
+const buildCohortRetention = (
+  students,
+  enrollments,
+  reviews,
+  referenceEnd = new Date(),
+  maxCohorts = 6,
+  numWeeks = 6,
+) => {
+  const weeks = Array.from({ length: numWeeks }, (_, i) => `W${i}`);
+  if (!students || students.length === 0) {
+    return { weeks, cohorts: [] };
+  }
+
+  const activityByUser = new Map();
+  const recordActivity = (userId, dateVal) => {
+    if (!userId || !dateVal) return;
+    const ts = new Date(dateVal).getTime();
+    if (Number.isNaN(ts)) return;
+    if (!activityByUser.has(userId)) {
+      activityByUser.set(userId, []);
+    }
+    activityByUser.get(userId).push(ts);
+  };
+
+  for (const enrollment of enrollments || []) {
+    recordActivity(enrollment.userId, enrollment.createdAt);
+    if (enrollment.lastWatchedAt) {
+      recordActivity(enrollment.userId, enrollment.lastWatchedAt);
+    }
+    if (
+      enrollment.updatedAt &&
+      enrollment.createdAt &&
+      (enrollment.progress > 0 ||
+        new Date(enrollment.updatedAt).getTime() >
+          new Date(enrollment.createdAt).getTime())
+    ) {
+      recordActivity(enrollment.userId, enrollment.updatedAt);
+    }
+  }
+
+  for (const review of reviews || []) {
+    recordActivity(review.userId, review.createdAt);
+  }
+
+  const cohortMap = new Map();
+  for (const student of students) {
+    if (!student.createdAt) continue;
+    const weekStart = getUtcWeekStart(student.createdAt);
+    const key = weekStart.getTime();
+    if (!cohortMap.has(key)) {
+      cohortMap.set(key, []);
+    }
+    cohortMap.get(key).push(student.id);
+  }
+
+  const sortedKeys = Array.from(cohortMap.keys())
+    .sort((a, b) => a - b)
+    .slice(-maxCohorts);
+
+  const years = new Set(
+    sortedKeys.map((ms) => new Date(ms).getUTCFullYear()),
+  );
+  const includeYear = years.size > 1;
+  const refEndMs = referenceEnd.getTime();
+
+  const cohorts = sortedKeys.map((cohortStartMs) => {
+    const userIds = cohortMap.get(cohortStartMs);
+    const cohortDate = new Date(cohortStartMs);
+    const label = cohortDate.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      ...(includeYear ? { year: "numeric" } : {}),
+      timeZone: "UTC",
+    });
+
+    const values = weeks.map((_, weekOffset) => {
+      const weekStartMs = cohortStartMs + weekOffset * WEEK_MS;
+      const weekEndMs = weekStartMs + WEEK_MS;
+
+      if (weekStartMs > refEndMs) return null;
+      if (weekOffset === 0) return 100;
+
+      let retained = 0;
+      for (const userId of userIds) {
+        const timestamps = activityByUser.get(userId) || [];
+        if (timestamps.some((ts) => ts >= weekStartMs && ts < weekEndMs)) {
+          retained += 1;
+        }
+      }
+      return Math.round((retained / userIds.length) * 100);
+    });
+
+    return { label, values };
+  });
+
+  return { weeks, cohorts };
+};
+
+const buildEngagementData = (enrollments, referenceEnd = new Date()) => {
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const daySessions = [0, 0, 0, 0, 0, 0, 0];
+  const dayDurationMinutes = [0, 0, 0, 0, 0, 0, 0];
+  const weekAgoMs = referenceEnd.getTime() - WEEK_MS;
+  const refEndMs = referenceEnd.getTime();
+
+  for (const e of enrollments || []) {
+    const createdMs = e.createdAt ? new Date(e.createdAt).getTime() : NaN;
+    const updatedMs = e.updatedAt ? new Date(e.updatedAt).getTime() : NaN;
+    const watchedMs = e.lastWatchedAt
+      ? new Date(e.lastWatchedAt).getTime()
+      : NaN;
+
+    const activityMs = !Number.isNaN(watchedMs)
+      ? watchedMs
+      : !Number.isNaN(updatedMs) && !Number.isNaN(createdMs) && updatedMs > createdMs
+        ? updatedMs
+        : createdMs;
+
+    if (
+      Number.isNaN(activityMs) ||
+      activityMs < weekAgoMs ||
+      activityMs > refEndMs
+    ) {
+      continue;
+    }
+
+    const dayIdx = new Date(activityMs).getDay();
+    daySessions[dayIdx] += 1;
+    dayDurationMinutes[dayIdx] += sumPlaybackSeconds(e.playbackPositions) / 60;
+  }
+
+  return days.map((name, i) => ({
+    name,
+    sessions: daySessions[i],
+    avgDuration:
+      daySessions[i] > 0
+        ? Number((dayDurationMinutes[i] / daySessions[i]).toFixed(1))
+        : 0,
+  }));
+};
+
+const buildEngagementOverview = (enrollments, referenceEnd = new Date()) => {
+  if (!enrollments || enrollments.length === 0) {
+    return [];
+  }
+
+  const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+  const recentCutoff = referenceEnd.getTime() - thirtyDaysMs;
+  const prevCutoff = recentCutoff - thirtyDaysMs;
+
+  let totalPlaybackMins = 0;
+  let totalLessonsCompleted = 0;
+  let completedCount = 0;
+  const enrollmentsByUser = new Map();
+
+  let recentLessons = 0;
+  let prevLessons = 0;
+  let recentCompleted = 0;
+  let prevCompleted = 0;
+  let recentMins = 0;
+  let recentCount = 0;
+  let prevMins = 0;
+  let prevCount = 0;
+
+  for (const e of enrollments) {
+    const mins = sumPlaybackSeconds(e.playbackPositions) / 60;
+    const lessonsDone = e.completedLessons?.length || 0;
+    totalPlaybackMins += mins;
+    totalLessonsCompleted += lessonsDone;
+    if (e.status === "completed") completedCount += 1;
+
+    if (e.userId) {
+      if (!enrollmentsByUser.has(e.userId)) {
+        enrollmentsByUser.set(e.userId, []);
+      }
+      enrollmentsByUser.get(e.userId).push(e);
+    }
+
+    const ts = new Date(e.lastWatchedAt || e.updatedAt || e.createdAt).getTime();
+    if (!Number.isNaN(ts)) {
+      if (ts >= recentCutoff) {
+        recentLessons += lessonsDone;
+        if (e.status === "completed") recentCompleted += 1;
+        recentMins += mins;
+        recentCount += 1;
+      } else if (ts >= prevCutoff) {
+        prevLessons += lessonsDone;
+        if (e.status === "completed") prevCompleted += 1;
+        prevMins += mins;
+        prevCount += 1;
+      }
+    }
+  }
+
+  let returnLearners = 0;
+  for (const userEnrollments of enrollmentsByUser.values()) {
+    const hasMultipleCourses = userEnrollments.length > 1;
+    const hasRepeatSession = userEnrollments.some((e) => {
+      const startMs = e.createdAt ? new Date(e.createdAt).getTime() : NaN;
+      const lastMs = e.lastWatchedAt
+        ? new Date(e.lastWatchedAt).getTime()
+        : e.updatedAt
+          ? new Date(e.updatedAt).getTime()
+          : NaN;
+      return (
+        !Number.isNaN(startMs) &&
+        !Number.isNaN(lastMs) &&
+        lastMs - startMs >= 24 * 60 * 60 * 1000
+      );
+    });
+    if (hasMultipleCourses || hasRepeatSession) {
+      returnLearners += 1;
+    }
+  }
+
+  const avgSessionMins = Number(
+    (totalPlaybackMins / enrollments.length).toFixed(1),
+  );
+  const completionPct = Math.round((completedCount / enrollments.length) * 100);
+  const totalEnrolledUsers = enrollmentsByUser.size;
+  const returnRate =
+    totalEnrolledUsers > 0
+      ? Math.round((returnLearners / totalEnrolledUsers) * 100)
+      : 0;
+
+  const recentAvgMins = recentCount > 0 ? recentMins / recentCount : 0;
+  const prevAvgMins = prevCount > 0 ? prevMins / prevCount : 0;
+  const recentCompPct =
+    recentCount > 0 ? (recentCompleted / recentCount) * 100 : 0;
+  const prevCompPct = prevCount > 0 ? (prevCompleted / prevCount) * 100 : 0;
+
+  return [
+    {
+      label: "Avg. Session Time",
+      value: `${avgSessionMins}m`,
+      trend: getTrend(recentAvgMins, prevAvgMins).trend,
+      icon: "session",
+      color: "#06B6D4",
+    },
+    {
+      label: "Lessons Completed",
+      value: totalLessonsCompleted.toLocaleString(),
+      trend: getTrend(recentLessons, prevLessons).trend,
+      icon: "lessons",
+      color: "#3B82F6",
+    },
+    {
+      label: "Course Completion",
+      value: `${completionPct}%`,
+      trend: getTrend(recentCompPct, prevCompPct).trend,
+      icon: "quiz",
+      color: "#8B5CF6",
+    },
+    {
+      label: "Return Learners",
+      value: `${returnRate}%`,
+      trend: `${returnLearners} learners`,
+      icon: "return",
+      color: "#10B981",
+    },
+  ];
+};
+
+const buildSatisfactionData = (reviews) => {
+  const empty = { daily: [], weekly: [], monthly: [], quarterly: [] };
+  if (!reviews || reviews.length === 0) {
+    return empty;
+  }
+
+  const aggregatePoints = (buckets) =>
+    Array.from(buckets.values()).map(({ name, items }) => {
+      const count = items.length;
+      const sumRating = items.reduce((s, r) => s + r.rating, 0);
+      const promoters = items.filter((r) => r.rating === 5).length;
+      const detractors = items.filter((r) => r.rating <= 3).length;
+      const positive = items.filter((r) => r.rating >= 4).length;
+
+      return {
+        name,
+        rating: Number((sumRating / count).toFixed(2)),
+        nps: Math.round(((promoters - detractors) / count) * 100),
+        reviewVolume: count,
+        positiveSentiment: Number(((positive / count) * 100).toFixed(1)),
+      };
+    });
+
+  const dailyBuckets = new Map();
+  const weeklyBuckets = new Map();
+  const monthlyBuckets = new Map();
+  const quarterlyBuckets = new Map();
+
+  const sortedReviews = [...reviews].sort(
+    (a, b) => new Date(a.createdAt) - new Date(b.createdAt),
+  );
+
+  for (const r of sortedReviews) {
+    if (!r.createdAt || typeof r.rating !== "number") continue;
+    const d = new Date(r.createdAt);
+    if (Number.isNaN(d.getTime())) continue;
+
+    const dayKey = d.toISOString().slice(0, 10);
+    const dayName = d.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+    if (!dailyBuckets.has(dayKey)) {
+      dailyBuckets.set(dayKey, { name: dayName, items: [] });
+    }
+    dailyBuckets.get(dayKey).items.push(r);
+
+    const weekStart = getUtcWeekStart(d);
+    const weekKey = weekStart.toISOString().slice(0, 10);
+    const weekName = weekStart.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+    if (!weeklyBuckets.has(weekKey)) {
+      weeklyBuckets.set(weekKey, { name: weekName, items: [] });
+    }
+    weeklyBuckets.get(weekKey).items.push(r);
+
+    const monthKey = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    const monthName = d.toLocaleDateString("en-US", {
+      month: "short",
+      year: "2-digit",
+      timeZone: "UTC",
+    });
+    if (!monthlyBuckets.has(monthKey)) {
+      monthlyBuckets.set(monthKey, { name: monthName, items: [] });
+    }
+    monthlyBuckets.get(monthKey).items.push(r);
+
+    const quarter = Math.floor(d.getUTCMonth() / 3) + 1;
+    const quarterKey = `${d.getUTCFullYear()}-Q${quarter}`;
+    const quarterName = `Q${quarter} ${d.getUTCFullYear()}`;
+    if (!quarterlyBuckets.has(quarterKey)) {
+      quarterlyBuckets.set(quarterKey, { name: quarterName, items: [] });
+    }
+    quarterlyBuckets.get(quarterKey).items.push(r);
+  }
+
+  return {
+    daily: aggregatePoints(dailyBuckets),
+    weekly: aggregatePoints(weeklyBuckets),
+    monthly: aggregatePoints(monthlyBuckets),
+    quarterly: aggregatePoints(quarterlyBuckets),
+  };
+};
+
 // ─── Dashboard Stats ──────────────────────────────────────────────────────────
 const getStudentGrowthSnapshot = async (months = 6) => {
   const rangeStart = new Date();
@@ -134,10 +510,17 @@ exports.getDashboardStats = async (req, res, next) => {
     let currentEnd;
     let isFiltered = false;
 
-    if (startDate && endDate) {
-      currentStart = new Date(startDate);
-      currentEnd = new Date(endDate);
-      if (isNaN(currentStart.getTime()) || isNaN(currentEnd.getTime())) {
+    if (startDate || endDate) {
+      currentEnd = endDate ? new Date(endDate) : new Date(now);
+      currentStart = startDate ? new Date(startDate) : new Date(currentEnd);
+      if (!startDate) {
+        currentStart.setDate(currentStart.getDate() - 30);
+      }
+      if (
+        isNaN(currentStart.getTime()) ||
+        isNaN(currentEnd.getTime()) ||
+        currentStart > currentEnd
+      ) {
         return res
           .status(400)
           .json({ success: false, error: "Invalid date format provided." });
@@ -712,168 +1095,223 @@ exports.getStudentGrowth = async (req, res, next) => {
 // @access  Private/Admin
 exports.getAnalytics = async (req, res, next) => {
   try {
+    const { startDate, endDate } = req.query || {};
     const now = new Date();
-    const { startDate: requestedStart, endDate: requestedEnd, range = "Last 6 Months" } = req.query;
-    const startDate = requestedStart ? new Date(requestedStart) : new Date(now.getFullYear(), now.getMonth() - 5, 1);
-    const endDate = requestedEnd ? new Date(requestedEnd) : now;
+    let rangeStart = null;
+    let rangeEnd = now;
 
-    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || startDate > endDate) {
-      return res.status(400).json({ success: false, error: "A valid startDate and endDate are required." });
+    if (startDate || endDate) {
+      rangeEnd = endDate ? new Date(endDate) : new Date(now);
+      rangeStart = startDate ? new Date(startDate) : new Date(rangeEnd);
+      if (!startDate) {
+        rangeStart.setMonth(rangeStart.getMonth() - 6);
+      }
+      if (
+        isNaN(rangeStart.getTime()) ||
+        isNaN(rangeEnd.getTime()) ||
+        rangeStart > rangeEnd
+      ) {
+        return res
+          .status(400)
+          .json({ success: false, error: "Invalid date format provided." });
+      }
     }
 
-    const dateFilter = { gte: startDate, lte: endDate };
-    const [periodUsers, periodEnrollments, allPeriodReviews] = await Promise.all([
-      prisma.user.findMany({ where: { role: "user", createdAt: dateFilter }, select: { id: true, createdAt: true } }),
-      prisma.enrollment.findMany({
-        where: { createdAt: dateFilter },
-        include: { course: { select: { price: true, category: true } }, user: { select: { id: true } } },
+    const createdAtFilter = rangeStart
+      ? { createdAt: { gte: rangeStart, lte: rangeEnd } }
+      : {};
+
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(rangeEnd.getFullYear(), rangeEnd.getMonth() - i, 1);
+      months.push(d);
+    }
+
+    // Monthly student registrations and revenue
+    const monthlyStats = await Promise.all(
+      months.map(async (monthStart) => {
+        const monthEnd = new Date(
+          monthStart.getFullYear(),
+          monthStart.getMonth() + 1,
+          1,
+        );
+        const [newStudents, monthEnrollments] = await Promise.all([
+          prisma.user.count({
+            where: {
+              role: "user",
+              createdAt: { gte: monthStart, lt: monthEnd },
+            },
+          }),
+          prisma.enrollment.findMany({
+            where: { createdAt: { gte: monthStart, lt: monthEnd } },
+            include: { course: { select: { price: true } } },
+          }),
+        ]);
+        const revenue = monthEnrollments.reduce(
+          (s, e) => s + (e.course?.price || 0),
+          0,
+        );
+        const monthName = monthStart.toLocaleString("en-US", {
+          month: "short",
+        });
+        return {
+          name: monthName,
+          students: newStudents,
+          revenue: parseFloat((revenue / 100000).toFixed(2)),
+        };
       }),
-      prisma.review.findMany({ where: { createdAt: dateFilter }, select: { rating: true, createdAt: true } }),
+    );
+
+    // Course distribution by category
+    const allCourses = await prisma.course.findMany({
+      where: { status: "approved", ...createdAtFilter },
+      select: { category: true },
+    });
+    const catMap = {};
+    for (const c of allCourses) {
+      const cat = c.category || "Other";
+      catMap[cat] = (catMap[cat] || 0) + 1;
+    }
+    const PALETTE = [
+      "#8B5CF6",
+      "#06B6D4",
+      "#EC4899",
+      "#F59E0B",
+      "#10B981",
+      "#3B82F6",
+    ];
+    const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+    const total = sortedCats.reduce((s, [, v]) => s + v, 0) || 1;
+    const courseDistribution = sortedCats.map(([name, value], i) => ({
+      name,
+      value: Math.round((value / total) * 100),
+      color: PALETTE[i % PALETTE.length],
+    }));
+
+    // KPI Summary, cohorts, engagement, and satisfaction data
+    const [
+      totalStudents,
+      totalEnrollments,
+      completedEnrollments,
+      activeUsers,
+      allEnrollments,
+      studentCohortsSource,
+      approvedReviews,
+    ] = await Promise.all([
+      prisma.user.count({ where: { role: "user", ...createdAtFilter } }),
+      prisma.enrollment.count({ where: createdAtFilter }),
+      prisma.enrollment.count({
+        where: { status: "completed", ...createdAtFilter },
+      }),
+      prisma.user.count({ where: { status: "approved", ...createdAtFilter } }),
+      prisma.enrollment.findMany({
+        where: createdAtFilter,
+        select: {
+          userId: true,
+          status: true,
+          progress: true,
+          createdAt: true,
+          updatedAt: true,
+          lastWatchedAt: true,
+          playbackPositions: true,
+          completedLessons: { select: { id: true } },
+          course: { select: { price: true } },
+        },
+      }),
+      prisma.user.findMany({
+        where: { role: "user", ...createdAtFilter },
+        select: { id: true, createdAt: true },
+      }),
+      prisma.review?.findMany
+        ? prisma.review.findMany({
+            where: { status: "approved", ...createdAtFilter },
+            select: { userId: true, rating: true, createdAt: true },
+          })
+        : Promise.resolve([]),
     ]);
 
-    const completedEnrollments = periodEnrollments.filter((row) => row.status === "completed").length;
-    const totalStudents = periodUsers.length;
-    const totalEnrollments = periodEnrollments.length;
-    const totalRevenue = periodEnrollments.reduce((sum, row) => sum + (Number(row.course?.price) || 0), 0);
-    const activeUsers = new Set(periodEnrollments.filter((row) => row.status === "active").map((row) => row.user.id)).size;
-    const completionRate = totalEnrollments ? Number(((completedEnrollments / totalEnrollments) * 100).toFixed(1)) : 0;
+    const totalRevenue = allEnrollments.reduce(
+      (s, e) => s + (e.course?.price || 0),
+      0,
+    );
+    const completionRate =
+      totalEnrollments > 0
+        ? Math.round((completedEnrollments / totalEnrollments) * 100)
+        : 0;
 
-    // Use hourly buckets for today, daily buckets for short ranges, and monthly buckets otherwise.
-    const spanDays = Math.max(1, Math.ceil((endDate - startDate) / 86400000));
-    const bucketType = range === "Today" ? "hour" : spanDays <= 31 ? "day" : "month";
-    const bucketStart = (date) => {
-      const value = new Date(date);
-      if (bucketType === "hour") value.setMinutes(0, 0, 0);
-      else if (bucketType === "day") value.setHours(0, 0, 0, 0);
-      else value.setDate(1), value.setHours(0, 0, 0, 0);
-      return value;
-    };
-    const bucketKey = (date) => {
-      const value = bucketStart(date);
-      if (bucketType === "hour") return `${value.getFullYear()}-${value.getMonth()}-${value.getDate()}-${value.getHours()}`;
-      if (bucketType === "day") return `${value.getFullYear()}-${value.getMonth()}-${value.getDate()}`;
-      return `${value.getFullYear()}-${value.getMonth()}`;
-    };
-    const bucketLabel = (date) => bucketType === "hour"
-      ? date.toLocaleString("en-US", { hour: "numeric", hour12: true })
-      : bucketType === "day"
-        ? date.toLocaleString("en-US", { month: "short", day: "numeric" })
-        : date.toLocaleString("en-US", { month: "short", year: "2-digit" });
+    const engagementData = buildEngagementData(allEnrollments, rangeEnd);
+    const cohortRetention = buildCohortRetention(
+      studentCohortsSource,
+      allEnrollments,
+      approvedReviews,
+      rangeEnd,
+    );
+    const engagementOverview = buildEngagementOverview(allEnrollments, rangeEnd);
+    const satisfactionData = buildSatisfactionData(approvedReviews);
 
-    const buckets = new Map();
-    const cursor = bucketStart(startDate);
-    const lastBucket = bucketStart(endDate);
-    while (cursor <= lastBucket) {
-      buckets.set(bucketKey(cursor), { name: bucketLabel(cursor), students: 0, revenue: 0, sessions: 0 });
-      if (bucketType === "hour") cursor.setHours(cursor.getHours() + 1);
-      else if (bucketType === "day") cursor.setDate(cursor.getDate() + 1);
-      else cursor.setMonth(cursor.getMonth() + 1);
-    }
-    periodUsers.forEach((user) => {
-      const bucket = buckets.get(bucketKey(user.createdAt));
-      if (bucket) bucket.students += 1;
-    });
-    periodEnrollments.forEach((enrollment) => {
-      const bucket = buckets.get(bucketKey(enrollment.createdAt));
-      if (bucket) {
-        bucket.revenue += Number(enrollment.course?.price) || 0;
-        bucket.sessions += 1; // Enrollment activity is the available engagement proxy in this schema.
-      }
-    });
-    const monthlyStats = Array.from(buckets.values()).map((row) => ({
-      ...row,
-      revenue: Number((row.revenue / 100000).toFixed(2)),
-    }));
-    const engagementData = monthlyStats.map(({ name, sessions }) => ({ name, sessions, avgDuration: null }));
-
-    const categoryCounts = new Map();
-    periodEnrollments.forEach((row) => {
-      const category = row.course?.category || "Other";
-      categoryCounts.set(category, (categoryCounts.get(category) || 0) + 1);
-    });
-    const palette = ["#8B5CF6", "#06B6D4", "#EC4899", "#F59E0B", "#10B981", "#3B82F6"];
-    const courseDistribution = Array.from(categoryCounts.entries())
-      .sort((a, b) => b[1] - a[1])
-      .map(([name, count], index) => ({
-        name,
-        value: totalEnrollments ? Number(((count / totalEnrollments) * 100).toFixed(1)) : 0,
-        color: palette[index % palette.length],
-      }));
+    // User conversion funnel (single student signup cohort, distinct users per stage)
+    const cohortUserIds = new Set(
+      studentCohortsSource.map((student) => student.id).filter(Boolean),
+    );
+    const cohortSignupCount = cohortUserIds.size;
+    const enrolledUserCount = new Set(
+      allEnrollments
+        .filter((e) => e.userId && cohortUserIds.has(e.userId))
+        .map((e) => e.userId),
+    ).size;
+    const completedUserCount = new Set(
+      allEnrollments
+        .filter(
+          (e) =>
+            e.userId &&
+            cohortUserIds.has(e.userId) &&
+            e.status === "completed",
+        )
+        .map((e) => e.userId),
+    ).size;
 
     const funnelStages = [
-      { stage: "Signups", count: totalStudents, pct: 100, color: "#3B82F6" },
-      { stage: "Enrolled", count: totalEnrollments, pct: totalStudents ? Number(((totalEnrollments / totalStudents) * 100).toFixed(1)) : 0, color: "#8B5CF6" },
-      { stage: "Completed", count: completedEnrollments, pct: totalStudents ? Number(((completedEnrollments / totalStudents) * 100).toFixed(1)) : 0, color: "#10B981" },
+      { stage: "Signups", count: cohortSignupCount, pct: cohortSignupCount > 0 ? 100 : 0, color: "#3B82F6" },
+      {
+        stage: "Enrolled",
+        count: enrolledUserCount,
+        pct:
+          cohortSignupCount > 0
+            ? parseFloat(((enrolledUserCount / cohortSignupCount) * 100).toFixed(1))
+            : 0,
+        color: "#8B5CF6",
+      },
+      {
+        stage: "Completed",
+        count: completedUserCount,
+        pct:
+          cohortSignupCount > 0
+            ? parseFloat(((completedUserCount / cohortSignupCount) * 100).toFixed(1))
+            : 0,
+        color: "#10B981",
+      },
     ];
-
-    const averageProgress = totalEnrollments
-      ? Number((periodEnrollments.reduce((sum, row) => sum + (Number(row.progress) || 0), 0) / totalEnrollments).toFixed(1))
-      : 0;
-    const engagementOverview = [
-      { label: "Enrollments", value: totalEnrollments.toLocaleString(), icon: "lessons", color: "#3B82F6" },
-      { label: "Active Learners", value: activeUsers.toLocaleString(), icon: "session", color: "#10B981" },
-      { label: "Average Progress", value: `${averageProgress}%`, icon: "return", color: "#8B5CF6" },
-      { label: "Reviews", value: allPeriodReviews.length.toLocaleString(), icon: "quiz", color: "#F59E0B" },
-    ];
-
-    // Review ratings and volume are stored. NPS and sentiment are not captured by the current database schema.
-    const groupReviews = (group) => {
-      const grouped = new Map();
-      allPeriodReviews.forEach((review) => {
-        const date = new Date(review.createdAt);
-        let key;
-        let label;
-        if (group === "daily") {
-          key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-          label = date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-        } else if (group === "weekly") {
-          const week = new Date(date);
-          week.setDate(week.getDate() - week.getDay());
-          key = `${week.getFullYear()}-${week.getMonth()}-${week.getDate()}`;
-          label = `Week of ${week.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
-        } else if (group === "quarterly") {
-          const quarter = Math.floor(date.getMonth() / 3);
-          key = `${date.getFullYear()}-${quarter}`;
-          label = `Q${quarter + 1} ${date.getFullYear()}`;
-        } else {
-          key = `${date.getFullYear()}-${date.getMonth()}`;
-          label = date.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-        }
-        if (!grouped.has(key)) grouped.set(key, { name: label, ratings: [], reviewVolume: 0 });
-        const item = grouped.get(key);
-        item.ratings.push(Number(review.rating));
-        item.reviewVolume += 1;
-      });
-      return Array.from(grouped.values()).map((item) => ({
-        name: item.name,
-        rating: item.ratings.length ? Number((item.ratings.reduce((sum, rating) => sum + rating, 0) / item.ratings.length).toFixed(2)) : null,
-        nps: null,
-        reviewVolume: item.reviewVolume,
-        positiveSentiment: null,
-      }));
-    };
-    const satisfactionData = {
-      daily: groupReviews("daily"),
-      weekly: groupReviews("weekly"),
-      monthly: groupReviews("monthly"),
-      quarterly: groupReviews("quarterly"),
-    };
 
     res.status(200).json({
       success: true,
       data: {
-        dateRange: { startDate: startDate.toISOString(), endDate: endDate.toISOString(), label: range },
         monthlyStats,
         courseDistribution,
         engagementData,
         funnelStages,
-        cohortRetention: { weeks: [], cohorts: [] },
+        cohortRetention,
         engagementOverview,
         satisfactionData,
         kpiSummary: {
           revenue: { value: formatRevenue(totalRevenue), raw: totalRevenue },
-          students: { value: totalStudents.toLocaleString(), raw: totalStudents },
-          activeUsers: { value: activeUsers.toLocaleString(), raw: activeUsers },
+          students: {
+            value: totalStudents.toLocaleString(),
+            raw: totalStudents,
+          },
+          activeUsers: {
+            value: activeUsers.toLocaleString(),
+            raw: activeUsers,
+          },
           completionRate: { value: `${completionRate}%`, raw: completionRate },
         },
       },
@@ -1834,48 +2272,3 @@ exports.getApprovedCertificates = async (req, res, next) => {
     next(error);
   }
 };
-if (changedFields.includes("status") && course.status === "approved") {
-  action = "published";
-  details = "Course approved and published.";
-
-  await notificationService.createNotification({
-    userId: course.instructorId,
-    title: "Course approved",
-    message: `Your course "${course.title}" has been approved and is now live.`,
-    category: "COURSE",
-    link: `/courses/${course.id}`,
-  });
-}
-```
-```js
-const notificationService = require("../services/notification.service");
-// ...
-await notificationService.createNotification({
-  userId: updated.userId,
-  title: "Certificate ready 🎉",
-  message: "Your course certificate has been approved and is ready to view.",
-  category: "COURSE",
-  link: `/certificate/${updated.courseId}`,
-});
-```js
-const notificationService = require("../services/notification.service");
-// ...
-await notificationService.createNotification({
-  userId: updated.userId,
-  title: "Certificate ready 🎉",
-  message: "Your course certificate has been approved and is ready to view.",
-  category: "COURSE",
-  link: `/certificate/${updated.courseId}`,
-});
-```
-```js
-if (status === "approved") {
-  await notificationService.createNotification({
-    userId: instructor.id,
-    title: "Instructor account approved",
-    message: "You're all set — you can now publish courses on the platform.",
-    category: "SYSTEM",
-    link: "/portal",
-  });
-}
-```

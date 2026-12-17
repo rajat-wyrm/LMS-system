@@ -109,7 +109,12 @@ exports.askCourseTutor = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       data: aiData,
-=======
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const tutorService = require('../services/tutor.service');
 
 /**
@@ -149,5 +154,6 @@ const askQuestion = async (req, res, next) => {
 
 module.exports = {
   askQuestion,
+  askCourseTutor: exports.askCourseTutor,
 };
 
