@@ -15,28 +15,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { courseApi } from "@/api/course.api";
+import { wishlistApi } from "@/api/wishlist.api";
 import { useAuth } from "@/store/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { getCourseImageUrl } from "@/utils/courseImage";
 
 const tabs = ["About", "Outcomes", "Curriculum", "Instructors", "Timeline"] as const;
 type Tab = typeof tabs[number];
-
-// ---------------------------------------------------------------------------
-// Wishlist helpers (localStorage)
-// ---------------------------------------------------------------------------
-const WISHLIST_KEY = "lms_wishlist";
-
-const getWishlist = (): string[] => {
-  try {
-    return JSON.parse(localStorage.getItem(WISHLIST_KEY) || "[]");
-  } catch {
-    return [];
-  }
-};
-
-const saveWishlist = (ids: string[]) =>
-  localStorage.setItem(WISHLIST_KEY, JSON.stringify(ids));
 
 // ---------------------------------------------------------------------------
 
@@ -111,8 +96,18 @@ const CourseDetails = () => {
   useEffect(() => {
     if (!id) return;
 
-    // Wishlist (localStorage)
-    setIsWishlisted(getWishlist().includes(id));
+    // Wishlist (backend)
+    if (isAuthenticated) {
+      wishlistApi
+        .getWishlist()
+        .then((res) => {
+          const items = res.data?.data || [];
+          setIsWishlisted(items.some((c: any) => c.id === id));
+        })
+        .catch(() => setIsWishlisted(false));
+    } else {
+      setIsWishlisted(false);
+    }
 
     // Enrollment (backend)
     if (isAuthenticated) {
@@ -197,7 +192,7 @@ const CourseDetails = () => {
   // -------------------------------------------------------------------------
   // Wishlist handler
   // -------------------------------------------------------------------------
-  const handleWishlist = () => {
+  const handleWishlist = async () => {
     if (!isAuthenticated) {
       toast({
         title: "Login required",
@@ -207,25 +202,28 @@ const CourseDetails = () => {
       navigate("/login");
       return;
     }
+    if (!id) return;
 
     setWishlistLoading(true);
-    const current = getWishlist();
-    let updated: string[];
-
-    if (isWishlisted) {
-      updated = current.filter((cid) => cid !== id);
-      saveWishlist(updated);
-      setIsWishlisted(false);
-      toast({ title: "Removed from Wishlist", description: "Course removed from your wishlist." });
-    } else {
-      updated = [...current, id!];
-      saveWishlist(updated);
-      setIsWishlisted(true);
-      toast({ title: "Added to Wishlist ❤️", description: "Course saved to your wishlist." });
+    try {
+      if (isWishlisted) {
+        await wishlistApi.removeFromWishlist(id);
+        setIsWishlisted(false);
+        toast({ title: "Removed from Wishlist", description: "Course removed from your wishlist." });
+      } else {
+        await wishlistApi.addToWishlist(id);
+        setIsWishlisted(true);
+        toast({ title: "Added to Wishlist", description: "Course saved to your wishlist." });
+      }
+    } catch (err) {
+      toast({
+        title: "Wishlist error",
+        description: "Could not update your wishlist. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setWishlistLoading(false);
     }
-
-    // Small visual delay for feedback
-    setTimeout(() => setWishlistLoading(false), 300);
   };
 
   // -------------------------------------------------------------------------
