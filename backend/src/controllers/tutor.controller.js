@@ -1,9 +1,10 @@
-const AppError = require('../utils/AppError');
-const tutorService = require('../services/tutor.service');
 
-const askCourseTutor = async (req, res, next) => {
+
+const { prisma } = require("../config/db");
+const AppError = require("../utils/AppError");
+
+exports.askCourseTutor = async (req, res, next) => {
   try {
-    const { prisma } = require('../config/db');
     const { courseId } = req.params;
     const { question, source_names } = req.body;
 
@@ -108,11 +109,8 @@ const askCourseTutor = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       data: aiData,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+=======
+const tutorService = require('../services/tutor.service');
 
 /**
  * @desc    Ask a question to the AI Tutor for a specific course
@@ -150,7 +148,6 @@ const askQuestion = async (req, res, next) => {
 
 
 module.exports = {
-  askCourseTutor,
   askQuestion,
 };
 

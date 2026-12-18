@@ -1,6 +1,6 @@
-const { prisma } = require('./config/db');
-const logger = require('./utils/logger');
+const { prisma } = require('../config/db');
 const { emitToUser, emitToUsers } = require('./socket.service');
+const logger = require('../utils/logger');
 
 const NOTIFICATION_CATEGORIES = [
   'COURSE',
@@ -80,33 +80,17 @@ const createBroadcast = async ({ title, message, category, link, roles }) => {
 
   const userIds = recipients.map((r) => r.id);
 
-  try {
-    // One lightweight event so every connected client can render the toast/list entry
-    emitToUsers(userIds, 'notification:broadcast', payload);
+  // One lightweight event so every connected client can render the toast/list entry
+  emitToUsers(userIds, 'notification:broadcast', payload);
 
-    // Badge counts differ per user (depends on their existing unread notifications),
-    // so refresh each one individually rather than emitting a single shared number.
-    if (typeof prisma.notification.groupBy === 'function') {
-      const counts = await prisma.notification.groupBy({
-        by: ['userId'],
-        where: { userId: { in: userIds }, isRead: false },
-        _count: { _all: true },
-      });
-      const countMap = new Map(counts.map((c) => [c.userId, c._count._all]));
-      for (const id of userIds) {
-        emitToUser(id, 'notification:count', { unreadCount: countMap.get(id) ?? 0 });
-      }
-    } else {
-      await Promise.all(
-        userIds.map(async (id) => {
-          const unreadCount = await getUnreadCount(id);
-          emitToUser(id, 'notification:count', { unreadCount });
-        })
-      );
-    }
-  } catch (err) {
-    logger.error({ err }, 'Failed to emit real-time broadcast notification');
-  }
+  // Badge counts differ per user (depends on their existing unread notifications),
+  // so refresh each one individually rather than emitting a single shared number.
+  await Promise.all(
+    userIds.map(async (id) => {
+      const unreadCount = await getUnreadCount(id);
+      emitToUser(id, 'notification:count', { unreadCount });
+    })
+  );
 
   return { count: result.count };
 };
@@ -156,15 +140,11 @@ const markAsRead = async (userId, notificationId) => {
         data: { isRead: true },
       });
 
-  try {
-    const unreadCount = await getUnreadCount(userId);
+  const unreadCount = await getUnreadCount(userId);
 
-    // Push the read state to every other open tab/device for this user
-    emitToUser(userId, 'notification:read', { id: notificationId });
-    emitToUser(userId, 'notification:count', { unreadCount });
-  } catch (err) {
-    logger.error({ err }, 'Failed to emit real-time read notification');
-  }
+  // Push the read state to every other open tab/device for this user
+  emitToUser(userId, 'notification:read', { id: notificationId });
+  emitToUser(userId, 'notification:count', { unreadCount });
 
   return updated;
 };
@@ -175,12 +155,8 @@ const markAllAsRead = async (userId) => {
     data: { isRead: true },
   });
 
-  try {
-    emitToUser(userId, 'notification:read-all', {});
-    emitToUser(userId, 'notification:count', { unreadCount: 0 });
-  } catch (err) {
-    logger.error({ err }, 'Failed to emit real-time read-all notification');
-  }
+  emitToUser(userId, 'notification:read-all', {});
+  emitToUser(userId, 'notification:count', { unreadCount: 0 });
 
   return { unreadCount: 0 };
 };
