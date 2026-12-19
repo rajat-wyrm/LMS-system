@@ -48,6 +48,8 @@ const {
   updateReviewReport,
 } = require("../../controllers/review.controller");
 
+const { broadcastNotification } = require("../../notification.controller");
+
 const router = express.Router();
 
 // =====================================================
@@ -216,6 +218,14 @@ router
 router
   .route("/reviews/reports/:reportId")
   .patch(updateReviewReport);
+
+// =====================================================
+// NOTIFICATION BROADCAST
+// =====================================================
+
+router
+  .route("/notifications/broadcast")
+  .post(broadcastNotification);
 
 // =====================================================
 // EXPORT

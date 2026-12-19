@@ -25,6 +25,8 @@ model User {
   instructorReviewResponses Review[]       @relation("InstructorReviewResponses")
   reviewModeratedBy         Review[]       @relation("ReviewModeratedBy")
   auditLogs                 AuditLog[]
+  wishlistedCourses Course[] @relation("UserWishlist")
+  notifications Notification[]
 }
 
 model Course {
@@ -59,6 +61,7 @@ model Course {
   learningPaths LearningPath[]   @relation("LearningPathCourses")
   reviews       Review[]
   activities    CourseActivity[]
+  wishlistedBy User[] @relation("UserWishlist")
 }
 
 model Category {
@@ -253,4 +256,22 @@ enum NotificationCategory {
   SYSTEM
   PAYMENT
   MESSAGE
+}
+
+enum EnrollmentStatus {
+  active
+  completed
+  dropped
+}
+
+enum ReviewStatus {
+  pending
+  approved
+  rejected
+}
+
+enum ReviewReportStatus {
+  pending
+  reviewed
+  dismissed
 }

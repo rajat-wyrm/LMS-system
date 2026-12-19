@@ -184,8 +184,32 @@ const Students = () => {
     }
   };
 
-  const handleExport = () => {
-    if (!students.length) {
+  const handleExport = async () => {
+  try {
+    const firstResult = await apiRequest(
+      '/v1/admin/users?role=user&page=1&limit=1000'
+    );
+
+    const allUsers = Array.isArray(firstResult.data)
+      ? [...firstResult.data]
+      : [...(firstResult.data?.users || [])];
+
+    const totalPages = Number(firstResult.meta?.totalPages || 1);
+
+    for (let page = 2; page <= totalPages; page++) {
+      const result = await apiRequest(
+        `/v1/admin/users?role=user&page=${page}&limit=1000`
+      );
+
+      const pageUsers = Array.isArray(result.data)
+        ? result.data
+        : result.data?.users || [];
+
+      allUsers.push(...pageUsers);
+    }
+
+    const exportStudents = allUsers.map(normalizeStudent);
+   if (!exportStudents.length) {
       setMessage('There are no students to export.');
       return;
     }
@@ -199,7 +223,7 @@ const Students = () => {
       'Joined Date',
     ];
 
-    const rows = students.map((student) => [
+       const rows = exportStudents.map((student) => [
       student.name,
       student.email,
       student.enrolledCourse,
@@ -207,13 +231,19 @@ const Students = () => {
       `${student.progress}%`,
       student.joinedDate,
     ]);
+    const escapeCsvValue = (value) => {
+      let safeValue = String(value ?? '');
+
+      if (/^[\s]*[=+\-@]/.test(safeValue)) {
+        safeValue = `'${safeValue}`;
+      }
+
+      return `"${safeValue.replace(/"/g, '""')}"`;
+    };
 
     const csv = [columns, ...rows]
-      .map((row) =>
-        row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')
-      )
+      .map((row) => row.map(escapeCsvValue).join(','))
       .join('\n');
-
     const blob = new Blob(['\uFEFF' + csv], {
       type: 'text/csv;charset=utf-8;',
     });
@@ -227,9 +257,11 @@ const Students = () => {
     link.remove();
     URL.revokeObjectURL(url);
 
-    setMessage('Student CSV exported successfully.');
-  };
-
+   setMessage(`Successfully exported ${exportStudents.length} students.`);
+  } catch (requestError) {
+    setError(requestError.message || 'Unable to export students.');
+  }
+};
   const handleGenerateReport = () => {
     const reportWindow = window.open('', '_blank');
 

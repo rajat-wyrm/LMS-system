@@ -1122,8 +1122,19 @@ exports.deleteAdminUser = async (req, res, next) => {
         error: "User not found.",
       });
     }
+    const enrollmentCount = await prisma.enrollment.count({
+  where: { userId: req.params.id },
+});
+
+if (enrollmentCount > 0) {
+  return res.status(409).json({
+    success: false,
+    error: "Cannot delete a student with existing enrollments.",
+  });
+}
 
     await prisma.user.delete({
+
       where: { id: req.params.id },
     });
 
@@ -1522,10 +1533,12 @@ exports.deleteInstructor = async (req, res, next) => {
     const instructorId = existingInstructor.id;
     const instructorName = existingInstructor.name;
 
+
+
+
     await prisma.user.delete({
       where: { id: req.params.id },
     });
-
     // Audit Log
     await logAdminAction({
       adminId: req.user.id,
