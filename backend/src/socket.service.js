@@ -1,7 +1,7 @@
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
-const { prisma } = require('../config/db');
-const logger = require('../utils/logger');
+const { prisma } = require('./config/db');
+const logger = require('./utils/logger');
 
 let io = null;
 
