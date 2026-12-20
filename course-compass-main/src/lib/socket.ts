@@ -2,7 +2,7 @@ import { io, Socket } from "socket.io-client";
 
 const SOCKET_URL =
   import.meta.env.VITE_SOCKET_URL ||
-  (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(/\/api\/?$/, "");
+  (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(/\/api(\/v1)?\/?$/, "");
 
 let socket: Socket | null = null;
 
@@ -12,7 +12,13 @@ let socket: Socket | null = null;
  * on logout — the same pattern as the axios client's token handling.
  */
 export function connectSocket(token: string): Socket {
-  if (socket && socket.connected) return socket;
+  if (
+    socket &&
+    socket.connected &&
+    (socket.auth as { token?: string } | undefined)?.token === token
+  ) {
+    return socket;
+  }
 
   if (socket) {
     socket.disconnect();
