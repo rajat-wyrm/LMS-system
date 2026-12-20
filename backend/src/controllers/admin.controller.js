@@ -707,16 +707,78 @@ exports.getStudentGrowth = async (req, res, next) => {
 };
 
 // ─── Analytics Overview ───────────────────────────────────────────────────────
+const ANALYTICS_RANGE_CONFIG = {
+  today: {
+    label: "Today",
+    getStart: (now) =>
+      new Date(now.getFullYear(), now.getMonth(), now.getDate()),
+  },
+  "last 7 days": {
+    label: "Last 7 Days",
+    getStart: (now) => new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000),
+  },
+  "last 30 days": {
+    label: "Last 30 Days",
+    getStart: (now) => new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000),
+  },
+  "last 6 months": {
+    label: "Last 6 Months",
+    getStart: (now) => new Date(now.getFullYear(), now.getMonth() - 5, 1),
+  },
+  "all time": {
+    label: "All Time",
+    getStart: () => null,
+  },
+};
+
+const ANALYTICS_RANGE_ALIASES = {
+  "7d": "last 7 days",
+  "last-7-days": "last 7 days",
+  "30d": "last 30 days",
+  "last-30-days": "last 30 days",
+  "6m": "last 6 months",
+  "last-6-months": "last 6 months",
+  all: "all time",
+  "all-time": "all time",
+};
+
+const resolveAnalyticsRange = (rawRange, now = new Date()) => {
+  const normalized =
+    typeof rawRange === "string" ? rawRange.trim().toLowerCase() : "";
+  const canonicalKey =
+    ANALYTICS_RANGE_ALIASES[normalized] ||
+    (ANALYTICS_RANGE_CONFIG[normalized] ? normalized : "last 6 months");
+  const config = ANALYTICS_RANGE_CONFIG[canonicalKey];
+  return {
+    label: config.label,
+    rangeStart: config.getStart(now),
+  };
+};
+
 // @desc    Get analytics data (monthly revenue, student growth, course categories)
 // @route   GET /api/admin/analytics
 // @access  Private/Admin
 exports.getAnalytics = async (req, res, next) => {
   try {
     const now = new Date();
+    const { label: resolvedRange, rangeStart } = resolveAnalyticsRange(
+      req.query?.range,
+      now,
+    );
+    const rangeFilter = rangeStart ? { gte: rangeStart } : null;
+    const createdAtFilter = rangeFilter ? { createdAt: rangeFilter } : {};
+
+    const startMonth = rangeStart
+      ? new Date(rangeStart.getFullYear(), rangeStart.getMonth(), 1)
+      : new Date(now.getFullYear(), now.getMonth() - 11, 1);
+    const endMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const months = [];
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      months.push(d);
+    for (
+      const cursor = new Date(startMonth);
+      cursor <= endMonth;
+      cursor.setMonth(cursor.getMonth() + 1)
+    ) {
+      months.push(new Date(cursor));
     }
 
     // Monthly student registrations and revenue
@@ -727,15 +789,17 @@ exports.getAnalytics = async (req, res, next) => {
           monthStart.getMonth() + 1,
           1,
         );
+        const bucketStart =
+          rangeStart && monthStart < rangeStart ? rangeStart : monthStart;
         const [newStudents, monthEnrollments] = await Promise.all([
           prisma.user.count({
             where: {
               role: "user",
-              createdAt: { gte: monthStart, lt: monthEnd },
+              createdAt: { gte: bucketStart, lt: monthEnd },
             },
           }),
           prisma.enrollment.findMany({
-            where: { createdAt: { gte: monthStart, lt: monthEnd } },
+            where: { createdAt: { gte: bucketStart, lt: monthEnd } },
             include: { course: { select: { price: true } } },
           }),
         ]);
@@ -754,14 +818,33 @@ exports.getAnalytics = async (req, res, next) => {
       }),
     );
 
-    // Course distribution by category
-    const allCourses = await prisma.course.findMany({
-      where: { status: "approved" },
-      select: { category: true },
+    // KPI Summary (filtered by selected range)
+    const [
+      totalStudents,
+      totalCourses,
+      totalEnrollments,
+      completedEnrollments,
+    ] = await Promise.all([
+      prisma.user.count({ where: { role: "user", ...createdAtFilter } }),
+      prisma.course.count({ where: { status: "approved", ...createdAtFilter } }),
+      prisma.enrollment.count({ where: { ...createdAtFilter } }),
+      prisma.enrollment.count({
+        where: { status: "completed", ...createdAtFilter },
+      }),
+    ]);
+    const allEnrollmentsForRevenue = await prisma.enrollment.findMany({
+      where: { ...createdAtFilter },
+      include: { course: { select: { price: true, category: true } } },
     });
+    const totalRevenue = allEnrollmentsForRevenue.reduce(
+      (s, e) => s + (e.course?.price || 0),
+      0,
+    );
+
+    // Course distribution by enrollment category (filtered by selected range)
     const catMap = {};
-    for (const c of allCourses) {
-      const cat = c.category || "Other";
+    for (const e of allEnrollmentsForRevenue) {
+      const cat = e.course?.category || "Other";
       catMap[cat] = (catMap[cat] || 0) + 1;
     }
     const PALETTE = [
@@ -773,44 +856,26 @@ exports.getAnalytics = async (req, res, next) => {
       "#3B82F6",
     ];
     const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
-    const total = sortedCats.reduce((s, [, v]) => s + v, 0) || 1;
-    const courseDistribution = sortedCats.map(([name, value], i) => ({
-      name,
-      value: Math.round((value / total) * 100),
-      color: PALETTE[i % PALETTE.length],
-    }));
-
-    // KPI Summary (all-time)
-    const [
-      totalStudents,
-      totalCourses,
-      totalEnrollments,
-      completedEnrollments,
-    ] = await Promise.all([
-      prisma.user.count({ where: { role: "user" } }),
-      prisma.course.count({ where: { status: "approved" } }),
-      prisma.enrollment.count(),
-      prisma.enrollment.count({ where: { status: "completed" } }),
-    ]);
-    const allEnrollmentsForRevenue = await prisma.enrollment.findMany({
-      include: { course: { select: { price: true } } },
-    });
-    const totalRevenue = allEnrollmentsForRevenue.reduce(
-      (s, e) => s + (e.course?.price || 0),
-      0,
-    );
+    const totalCatCount = sortedCats.reduce((s, [, v]) => s + v, 0);
+    const courseDistribution =
+      totalCatCount > 0
+        ? sortedCats.map(([name, value], i) => ({
+            name,
+            value: Math.round((value / totalCatCount) * 100),
+            color: PALETTE[i % PALETTE.length],
+          }))
+        : [];
     const completionRate =
       totalEnrollments > 0
         ? Math.round((completedEnrollments / totalEnrollments) * 100)
         : 0;
     const activeUsers = await prisma.enrollment.count({
-      where: { status: "active" },
+      where: { status: "active", ...createdAtFilter },
     });
 
-    // Engagement (weekly day-of-week enrollment counts as proxy)
-    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    // Engagement (day-of-week enrollment counts as proxy)
     const weekEnrollments = await prisma.enrollment.findMany({
-      where: { createdAt: { gte: weekAgo } },
+      where: { ...createdAtFilter },
       select: { createdAt: true },
     });
     const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -824,37 +889,73 @@ exports.getAnalytics = async (req, res, next) => {
       avgDuration: 0,
     }));
 
-    // Funnel (all-time)
-    const totalUsers = await prisma.user.count();
+    // Funnel (single signup cohort, distinct users only)
+    const cohortUserWhere = {
+      role: "user",
+      ...createdAtFilter,
+    };
+    const [signupCount, enrolledUsersCount, completedUsersCount] =
+      await Promise.all([
+        prisma.user.count({ where: cohortUserWhere }),
+        prisma.user.count({
+          where: {
+            ...cohortUserWhere,
+            enrollments: { some: {} },
+          },
+        }),
+        prisma.user.count({
+          where: {
+            ...cohortUserWhere,
+            enrollments: { some: { status: "completed" } },
+          },
+        }),
+      ]);
     const funnelStages = [
-      { stage: "Signups", count: totalUsers, pct: 100, color: "#3B82F6" },
+      {
+        stage: "Signups",
+        count: signupCount,
+        pct: signupCount > 0 ? 100 : 0,
+        color: "#3B82F6",
+      },
       {
         stage: "Enrolled",
-        count: totalEnrollments,
+        count: enrolledUsersCount,
         pct:
-          totalUsers > 0
-            ? parseFloat(((totalEnrollments / totalUsers) * 100).toFixed(1))
+          signupCount > 0
+            ? parseFloat(((enrolledUsersCount / signupCount) * 100).toFixed(1))
             : 0,
         color: "#8B5CF6",
       },
       {
         stage: "Completed",
-        count: completedEnrollments,
+        count: completedUsersCount,
         pct:
-          totalUsers > 0
-            ? parseFloat(((completedEnrollments / totalUsers) * 100).toFixed(1))
+          signupCount > 0
+            ? parseFloat(((completedUsersCount / signupCount) * 100).toFixed(1))
             : 0,
         color: "#10B981",
       },
     ];
 
+    // Cohort retention requires historical weekly activity timestamps, which are
+    // not stored in the current schema (Enrollment only keeps a single lastWatchedAt).
+    const cohortRetention = {
+      available: false,
+      reason:
+        "Cohort retention is unavailable because historical weekly learner activity logs are not stored.",
+      weeks: [],
+      cohorts: [],
+    };
+
     res.status(200).json({
       success: true,
       data: {
+        dateRange: resolvedRange,
         monthlyStats,
         courseDistribution,
         engagementData,
         funnelStages,
+        cohortRetention,
         kpiSummary: {
           revenue: { value: formatRevenue(totalRevenue), raw: totalRevenue },
           students: {

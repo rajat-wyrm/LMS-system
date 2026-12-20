@@ -20,7 +20,16 @@ const getCourseAnalytics = async (courseId) => {
   const completions = new Map(course.lessons.map((lesson) => [lesson.id, 0]));
   course.enrollments.forEach((row) => row.completedLessons.forEach((lesson) => completions.set(lesson.id, (completions.get(lesson.id) || 0) + 1)));
   const lessons = course.lessons.map((lesson) => ({ title: lesson.title, views: completions.get(lesson.id) || 0 })).sort((a, b) => b.views - a.views);
-  return { courseName: course.title, totalStudents, completedStudents, completionPercentage: pct(completedStudents, totalStudents), averageLearningTime: 0, averageProgress: totalStudents ? Number((course.enrollments.reduce((sum, row) => sum + row.progress, 0) / totalStudents).toFixed(2)) : 0, mostViewedLesson: lessons[0]?.title || null, leastViewedLesson: lessons.at(-1)?.title || null, mostSkippedLesson: null, enrollmentTrend: [] };
+  const trendMap = new Map();
+  course.enrollments.forEach((row) => {
+    if (!row.createdAt) return;
+    const date = new Date(row.createdAt);
+    if (Number.isNaN(date.getTime())) return;
+    const period = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+    trendMap.set(period, (trendMap.get(period) || 0) + 1);
+  });
+  const enrollmentTrend = Array.from(trendMap.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([period, count]) => ({ period, count }));
+  return { courseName: course.title, totalStudents, completedStudents, completionPercentage: pct(completedStudents, totalStudents), averageLearningTime: 0, averageProgress: totalStudents ? Number((course.enrollments.reduce((sum, row) => sum + row.progress, 0) / totalStudents).toFixed(2)) : 0, mostViewedLesson: lessons[0]?.title || null, leastViewedLesson: lessons.at(-1)?.title || null, mostSkippedLesson: null, enrollmentTrend };
 };
 
 const getUserAnalytics = async (userId) => {

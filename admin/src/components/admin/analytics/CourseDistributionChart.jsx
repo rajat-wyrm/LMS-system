@@ -21,6 +21,8 @@ const CourseDistributionChart = ({ data = [], loading = false }) => (
   >
     {loading ? (
       <div className="h-[260px] rounded-xl animate-pulse bg-[var(--admin-surface-raised)]" />
+    ) : !data.length ? (
+      <p className="admin-text-secondary text-sm py-24 text-center">No enrollment category data for the selected range.</p>
     ) : (
       <ResponsiveContainer width="100%" height={260} minWidth={0}>
         <PieChart>
