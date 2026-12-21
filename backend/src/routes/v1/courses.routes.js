@@ -14,6 +14,8 @@ const {
   getLearningPaths,
   generateLessonsAI,
   completeLesson,
+  getCourseTimeline,
+  getInstructorCourseAnalytics,
 } = require("../../controllers/courses.controller");
 
 const { protect, authorize } = require("../../middlewares/auth.middleware");
@@ -67,9 +69,13 @@ router
 // Single Course
 // ===============================
 
-// router
-//   .route("/instructor/course-analytics")
-//   .get(protect, authorize("admin"), getInstructorCourseAnalytics);
+router
+  .route("/instructor/course-analytics")
+  .get(
+    protect,
+    authorize("instructor", "admin"),
+    getInstructorCourseAnalytics
+  );
 
 router
   .route("/:id")
@@ -94,7 +100,13 @@ router
 // Lessons
 // ===============================
 
-// router.route("/:id/timeline").get(protect, getCourseTimeline);
+router
+  .route("/:id/timeline")
+  .get(
+    protect,
+    authorize("instructor", "admin"),
+    getCourseTimeline
+  );
 
 router
   .route("/:courseId/lessons")
