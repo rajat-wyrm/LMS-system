@@ -268,10 +268,12 @@ enum ReviewStatus {
   pending
   approved
   rejected
+  removed
 }
 
 enum ReviewReportStatus {
   pending
   reviewed
   dismissed
+  resolved
 }
