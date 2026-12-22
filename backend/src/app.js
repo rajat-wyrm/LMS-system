@@ -1,3 +1,4 @@
+
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -12,15 +13,22 @@ const setupSwagger = require("./docs/swagger");
 const redisClient = require("./services/redis.service");
 const { prisma } = require("./config/db");
 const requestLogger = require("./middlewares/requestLogger");
-const tutorRoutesV1 = require("./routes/v1/tutor.routes");
 
-// Background Cron Jobs
 const { initScheduledCoursePublisher } = require("./jobs/coursePublisher");
+
+// ============================================================
+// Initialize Express
+// ============================================================
 
 const app = express();
 
-// Initialize Cron Job
-initScheduledCoursePublisher();
+// ============================================================
+// Background Cron Jobs
+// ============================================================
+
+if (process.env.NODE_ENV !== "test") {
+  app.locals.coursePublisherTask = initScheduledCoursePublisher();
+}
 
 // ============================================================
 // Swagger Documentation
@@ -53,6 +61,34 @@ app.use(
 );
 
 // ============================================================
+// CORS Configuration
+// ============================================================
+
+const allowedOrigins = [
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://localhost:8080",
+  "http://localhost:8081",
+  "http://localhost:8082",
+  "http://localhost:5173",
+  "http://localhost:5174",
+  process.env.CLIENT_URL,
+].filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true,
+  })
+);
+
+// ============================================================
 // Rate Limiting
 // ============================================================
 
@@ -71,39 +107,11 @@ const limiter = rateLimit({
 app.use("/api", limiter);
 
 // ============================================================
-// CORS
-// ============================================================
-
-const allowedOrigins = [
-  "http://localhost:3000",
-  "http://localhost:3001",
-  "http://localhost:8080",
-  "http://localhost:8081",
-  "http://localhost:8082",
-  "http://localhost:5173",
-  "http://localhost:5174",
-  process.env.CLIENT_URL,
-].filter(Boolean);
-
-app.use(
-  cors({
-    origin: function (origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(null, true);
-      }
-    },
-    credentials: true,
-  })
-);
-
-// ============================================================
 // Body Parsers
 // ============================================================
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 // ============================================================
 // Request Logger
@@ -121,7 +129,7 @@ app.use(
 );
 
 // ============================================================
-// API V1 ROUTES
+// API Routes
 // ============================================================
 
 const authRoutesV1 = require("./routes/v1/auth.routes");
@@ -138,6 +146,7 @@ const reviewRoutesV1 = require("./routes/v1/review.routes");
 const analyticsRoutes = require("./analytics/analytics.routes");
 const auditRoutes = require("./routes/v1/audit.routes");
 const tutorRoutesV1 = require("./routes/v1/tutor.routes");
+const notificationRoutesV1 = require("./notification.routes");
 
 // ============================================================
 // V1 API Routes
@@ -156,9 +165,10 @@ app.use("/api/v1/reviews", reviewRoutesV1);
 app.use("/api/v1/analytics", analyticsRoutes);
 app.use("/api/v1/audit-logs", auditRoutes);
 app.use("/api/v1/tutor", tutorRoutesV1);
+app.use("/api/v1/notifications", notificationRoutesV1);
 
 // ============================================================
-// BACKWARD COMPATIBILITY ROUTES
+// Backward Compatibility Routes
 // ============================================================
 
 app.use("/api/auth", authRoutesV1);
@@ -172,6 +182,9 @@ app.use("/api/wishlist", wishlistRoutesV1);
 app.use("/api/categories", categoryRoutesV1);
 app.use("/api/reviews", reviewRoutesV1);
 app.use("/api/analytics", analyticsRoutes);
+
+// Legacy notification endpoint
+app.use("/api/notifications", notificationRoutesV1);
 
 // ============================================================
 // Default Route
@@ -194,7 +207,7 @@ app.get("/health", async (req, res) => {
 
     const redisStatus = await redisClient.ping();
 
-    res.status(200).json({
+    return res.status(200).json({
       status: "ok",
       db: "ok",
       redis: redisStatus === "PONG" ? "ok" : redisStatus,
@@ -202,15 +215,15 @@ app.get("/health", async (req, res) => {
   } catch (error) {
     logger.error({ err: error }, "Health check failed");
 
-    res.status(503).json({
+    return res.status(503).json({
       status: "error",
       details: error.message,
     });
   }
 });
-app.use("/api/v1/tutor", tutorRoutesV1);
+
 // ============================================================
-// 404 HANDLER
+// 404 Handler
 // ============================================================
 
 app.use((req, res, next) => {
@@ -226,18 +239,9 @@ app.use((req, res, next) => {
 });
 
 // ============================================================
-// GLOBAL ERROR HANDLER
+// Global Error Handler
 // ============================================================
 
 app.use(errorHandler);
 
 module.exports = app;
-```js
-app.use("/api/notifications", notificationRoutesV1);
-```
-
-//No other changes to `app.js` are required — CORS, auth, rate limiting, and the
-//error handler are all already shared by every route in the app, including this
-//one. The admin broadcast endpoint lives under the existing `adminRoutesV1`
-//router (see `admin.routes.patch.md`), so it is already mounted.
-

@@ -21,9 +21,9 @@ const DEFAULT_TEACHERS = [
   { id: 5, name: 'Katrina Kaif' }
 ];
 
-
-const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], categories = [] }) => {
+const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initialTeachers = [], categories = [] }) => {
   const panelRef = useFocusTrap(isOpen, onClose);
+  const [teachers, setTeachers] = useState(initialTeachers);
   const [form, setForm] = useState({
     title: '',
     slug: '',
@@ -369,15 +369,19 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
                         />
                       </div>
                     </div>
-                  ) : null}
-                                        <input
-                      type="file"
-                      accept="image/*,video/*,application/pdf"
-                      onChange={handleFileUpload}
-                      className="absolute inset-0 opacity-0 cursor-pointer"
-                    />
-                  </div>
+                  ) : (
+                    <div className="py-8 flex flex-col items-center">
+                      <span className="text-sm">Click or drag a file to upload</span>
+                    </div>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*,video/*,application/pdf"
+                    onChange={handleFileUpload}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                  />
                 </div>
+              </div>
 
                 {/* ── SECTION 2: BASIC INFORMATION ── */}
                 <motion.div
@@ -519,8 +523,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
                           placeholder="e.g. English"
                           className={`${inputCls} pl-11`}
                         />
-
-                                           </div>
+                      </div>
                     </div>
                   </div>
                 </motion.div>

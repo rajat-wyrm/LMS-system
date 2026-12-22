@@ -18,14 +18,16 @@ model User {
   avatar    String?
   bio       String?
 
-  courses                   Course[]       @relation("InstructorCourses")
+  courses                   Course[]           @relation("InstructorCourses")
   enrollments               Enrollment[]
-  reviews                   Review[]       @relation("UserReviews")
-  reviewReports             ReviewReport[] @relation("ReviewReporter")
-  instructorReviewResponses Review[]       @relation("InstructorReviewResponses")
-  reviewModeratedBy         Review[]       @relation("ReviewModeratedBy")
+  reviews                   Review[]           @relation("UserReviews")
+  reviewReports             ReviewReport[]     @relation("ReviewReporter")
+  instructorReviewResponses Review[]           @relation("InstructorReviewResponses")
+  reviewModeratedBy         Review[]           @relation("ReviewModeratedBy")
   auditLogs                 AuditLog[]
   adminSettingsUpdated      AdminSetting[]
+  learningActivities        LearningActivity[]
+  wishlistedCourses         Course[]           @relation("UserWishlist")
   notifications             Notification[]
 }
 
@@ -61,6 +63,7 @@ model Course {
   learningPaths LearningPath[]   @relation("LearningPathCourses")
   reviews       Review[]
   activities    CourseActivity[]
+  wishlistedBy  User[]           @relation("UserWishlist")
 }
 
 model Category {
@@ -203,6 +206,18 @@ model AuditLog {
   @@index([createdAt])
 }
 
+model LearningActivity {
+  id           String   @id @default(cuid())
+  userId       String
+  activityDate DateTime @db.Date
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, activityDate])
+  @@index([userId, activityDate])
+}
+
 model Notification {
   id          String               @id @default(cuid())
   userId      String?
@@ -257,6 +272,7 @@ enum CourseStatus {
 enum EnrollmentStatus {
   active
   completed
+  dropped
   cancelled
 }
 
@@ -264,12 +280,14 @@ enum ReviewStatus {
   pending
   approved
   rejected
+  removed
 }
 
 enum ReviewReportStatus {
   pending
   reviewed
   dismissed
+  resolved
 }
 
 enum NotificationCategory {
