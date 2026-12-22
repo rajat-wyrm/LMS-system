@@ -1,0 +1,225 @@
+const nodemailer = require('nodemailer');
+const logger = require('../utils/logger');
+
+let cachedTransporter = null;
+let cachedConfigKey = null;
+let customTransporter = null;
+
+const parseBoolean = (value, fallback) => {
+  if (value === undefined || value === null || value === '') return fallback;
+  return String(value).trim().toLowerCase() === 'true';
+};
+
+const getEmailConfig = () => {
+  const host = (process.env.SMTP_HOST || process.env.EMAIL_HOST || '').trim() || undefined;
+  const service = (process.env.SMTP_SERVICE || process.env.EMAIL_SERVICE || '').trim() || undefined;
+  const port = Number(process.env.SMTP_PORT || process.env.EMAIL_PORT || 587);
+  const secure = parseBoolean(
+    process.env.SMTP_SECURE ?? process.env.EMAIL_SECURE,
+    port === 465
+  );
+  const user = (process.env.SMTP_USER || process.env.EMAIL_USER || '').trim() || undefined;
+  const pass = process.env.SMTP_PASS ?? process.env.EMAIL_PASS;
+  const from = (process.env.EMAIL_FROM || process.env.SMTP_FROM || user || '').trim();
+
+  return { host, service, port, secure, user, pass, from };
+};
+
+const isEmailConfigured = () => {
+  const { host, service, user, pass, from } = getEmailConfig();
+  if (!host && !service) return false;
+  if (!from) return false;
+
+  const isLocalRelay = host === 'localhost' || host === '127.0.0.1';
+  if (!isLocalRelay && (!user || !pass)) return false;
+  if ((user && !pass) || (!user && pass)) return false;
+
+  return true;
+};
+
+const buildTransportOptions = () => {
+  const { host, service, port, secure, user, pass } = getEmailConfig();
+
+  if (!host && !service) {
+    throw new Error('Email provider is not configured. Set SMTP_HOST or SMTP_SERVICE.');
+  }
+
+  if ((user && !pass) || (!user && pass)) {
+    throw new Error('Incomplete SMTP credentials. Both SMTP_USER and SMTP_PASS must be set.');
+  }
+
+  const isLocalRelay = host === 'localhost' || host === '127.0.0.1';
+  if (!isLocalRelay && (!user || !pass)) {
+    throw new Error('SMTP_USER and SMTP_PASS environment variables are required.');
+  }
+
+  if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+    throw new Error('Invalid SMTP_PORT configuration.');
+  }
+
+  const options = service
+    ? { service }
+    : { host, port, secure };
+
+  if (user && pass) {
+    options.auth = { user, pass };
+  }
+
+  return options;
+};
+
+const getTransporter = () => {
+  if (customTransporter) {
+    return customTransporter;
+  }
+
+  const config = getEmailConfig();
+  const configKey = JSON.stringify({
+    host: config.host,
+    service: config.service,
+    port: config.port,
+    secure: config.secure,
+    user: config.user,
+    hasPass: Boolean(config.pass),
+  });
+
+  if (!cachedTransporter || cachedConfigKey !== configKey) {
+    cachedTransporter = nodemailer.createTransport(buildTransportOptions());
+    cachedConfigKey = configKey;
+  }
+
+  return cachedTransporter;
+};
+
+// Test helper for injecting a mock transporter without hitting an SMTP server
+const setTransporter = (transporter) => {
+  customTransporter = transporter;
+};
+
+const resetTransporter = () => {
+  customTransporter = null;
+  cachedTransporter = null;
+  cachedConfigKey = null;
+};
+
+const isConfigurationError = (err) => {
+  const msg = err?.message || '';
+  return (
+    msg.includes('Email provider is not configured') ||
+    msg.includes('Incomplete SMTP credentials') ||
+    msg.includes('SMTP_USER and SMTP_PASS') ||
+    msg.includes('EMAIL_FROM') ||
+    msg.includes('Invalid SMTP_PORT') ||
+    msg.includes('Missing recipient') ||
+    msg.includes('Missing email subject') ||
+    msg.includes('Missing email content')
+  );
+};
+
+const sanitizeErrorMessage = (message) => {
+  let sanitized = String(message || 'Unknown email error');
+  const secrets = [process.env.SMTP_PASS, process.env.EMAIL_PASS].filter(Boolean);
+  for (const secret of secrets) {
+    sanitized = sanitized.split(secret).join('[REDACTED]');
+  }
+  return sanitized;
+};
+
+/**
+ * Send an email through the configured Nodemailer SMTP transport.
+ * Never logs credentials, email body, reset links, or tokens.
+ */
+const sendEmail = async ({ to, subject, text, html, body }) => {
+  if (!to || typeof to !== 'string' || !to.trim()) {
+    throw new Error('Missing recipient email address.');
+  }
+  if (!subject || typeof subject !== 'string' || !subject.trim()) {
+    throw new Error('Missing email subject.');
+  }
+
+  const textContent = text ?? body;
+  if (!textContent && !html) {
+    throw new Error('Missing email content.');
+  }
+
+  const transporter = getTransporter();
+
+  const { from } = getEmailConfig();
+  if (!from) {
+    throw new Error('EMAIL_FROM (or SMTP_USER) environment variable is required.');
+  }
+
+  try {
+    const info = await transporter.sendMail({
+      from,
+      to: to.trim(),
+      subject: subject.trim(),
+      text: textContent,
+      html,
+    });
+
+    logger.info(
+      { messageId: info?.messageId, to: to.trim() },
+      '[EmailService] Email sent successfully'
+    );
+
+    return {
+      delivered: true,
+      messageId: info?.messageId || null,
+      accepted: info?.accepted || [],
+      rejected: info?.rejected || [],
+    };
+  } catch (err) {
+    logger.error(
+      {
+        to: to.trim(),
+        code: err?.code,
+        responseCode: err?.responseCode,
+        message: sanitizeErrorMessage(err?.message),
+      },
+      '[EmailService] Email delivery failed'
+    );
+    throw err;
+  }
+};
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Direct delivery with exponential backoff, used only as a fallback when Redis/BullMQ is unavailable.
+ */
+const sendEmailWithRetry = async (
+  emailData,
+  { attempts = 3, baseDelayMs = 1000 } = {}
+) => {
+  let lastError;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      return await sendEmail(emailData);
+    } catch (err) {
+      lastError = err;
+      if (isConfigurationError(err) || attempt === attempts) {
+        throw err;
+      }
+      const delayMs = baseDelayMs * 2 ** (attempt - 1);
+      logger.warn(
+        { attempt, maxAttempts: attempts, delayMs, to: emailData?.to },
+        '[EmailService] Retrying direct email delivery after failure'
+      );
+      await sleep(delayMs);
+    }
+  }
+  throw lastError;
+};
+
+module.exports = {
+  getEmailConfig,
+  isEmailConfigured,
+  isConfigurationError,
+  sanitizeErrorMessage,
+  getTransporter,
+  setTransporter,
+  resetTransporter,
+  sendEmail,
+  sendEmailWithRetry,
+};

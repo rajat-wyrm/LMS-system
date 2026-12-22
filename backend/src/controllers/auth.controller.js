@@ -1,8 +1,41 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { prisma } = require('../config/db');
 const { generateToken } = require('../utils/jwt.util');
 const { addEmailJob } = require('../queues/email.queue');
+const logger = require('../utils/logger');
+
+const RESET_TOKEN_TTL = process.env.RESET_PASSWORD_EXPIRES_IN || '15m';
+// In-process single-use guard to block concurrent replay before DB update completes.
+// Updating user.password invalidates the JWT secret across all processes/restarts.
+const consumedResetTokens = new Map();
+
+const pruneConsumedResetTokens = () => {
+  const nowSec = Math.floor(Date.now() / 1000);
+  for (const [jti, expSec] of consumedResetTokens.entries()) {
+    if (expSec <= nowSec) {
+      consumedResetTokens.delete(jti);
+    }
+  }
+};
+
+const claimResetToken = (jti, expSec) => {
+  if (!jti) return true;
+  pruneConsumedResetTokens();
+  if (consumedResetTokens.has(jti)) {
+    return false;
+  }
+  const fallbackExp = Math.floor(Date.now() / 1000) + 15 * 60;
+  consumedResetTokens.set(jti, expSec || fallbackExp);
+  return true;
+};
+
+const releaseResetToken = (jti) => {
+  if (jti) {
+    consumedResetTokens.delete(jti);
+  }
+};
 
 const DEMO_USERS = {
   'admin.amit@lms.com': {
@@ -192,34 +225,60 @@ exports.getMe = async (req, res, next) => {
 // @access  Public
 exports.forgotPassword = async (req, res, next) => {
   try {
-    const { email } = req.body;
-    if (!email) {
+    const { email } = req.body || {};
+    if (!email || typeof email !== 'string' || !email.trim()) {
       return res.status(400).json({ success: false, error: 'Please provide an email' });
     }
 
-    const user = await prisma.user.findUnique({ where: { email } });
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (!user) {
       // Return 200 even if user not found to prevent email enumeration
       return res.status(200).json({ success: true, message: 'If that email is registered, a reset link has been sent.' });
     }
 
-    // Generate token valid for 15 minutes, signed with user's current password
-    const secret = process.env.JWT_SECRET + user.password;
-    const token = jwt.sign({ email: user.email, id: user.id }, secret, { expiresIn: '15m' });
+    if (!process.env.JWT_SECRET) {
+      throw new Error('JWT_SECRET is not configured');
+    }
 
-    const resetLink = `${process.env.CLIENT_URL || 'http://localhost:3000'}/reset-password/${user.id}/${token}`;
-    
-    // Dispatch async email job
-    await addEmailJob({
-      to: user.email,
-      subject: 'Password Reset Request - LMS',
-      body: `You requested a password reset. Click the link below to reset it:\n\n${resetLink}\n\nThis link is valid for 15 minutes.`
-    });
+    // Generate short-lived, single-use token signed with user's current password hash
+    const secret = `${process.env.JWT_SECRET}${user.password}`;
+    const token = jwt.sign(
+      {
+        email: user.email,
+        id: user.id,
+        purpose: 'password-reset',
+        jti: crypto.randomUUID(),
+      },
+      secret,
+      { expiresIn: RESET_TOKEN_TTL }
+    );
 
-    res.status(200).json({ 
-      success: true, 
+    const clientUrl = (process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/+$/, '');
+    const resetLink = `${clientUrl}/reset-password/${user.id}/${token}`;
+
+    try {
+      await addEmailJob({
+        type: 'password-reset',
+        to: user.email,
+        subject: 'Password Reset Request - LMS',
+        text: `You requested a password reset. Click the link below to reset it:\n\n${resetLink}\n\nThis link is valid for 15 minutes. If you did not request this, please ignore this email.`,
+        html: `<p>You requested a password reset.</p><p>Click the link below to reset your password:</p><p><a href="${resetLink}">Reset Password</a></p><p>This link is valid for 15 minutes. If you did not request this, please ignore this email.</p>`,
+      });
+    } catch (emailErr) {
+      logger.error(
+        { code: emailErr?.code, responseCode: emailErr?.responseCode, message: emailErr?.message },
+        '[Auth] Failed to send password reset email'
+      );
+      return res.status(503).json({
+        success: false,
+        error: 'Unable to send password reset email at this time. Please try again later.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
       message: 'If that email is registered, a reset link has been sent.',
-      resetLink // Keeping for testing, though in production you'd remove this
     });
   } catch (error) {
     next(error);
@@ -230,12 +289,17 @@ exports.forgotPassword = async (req, res, next) => {
 // @route   PUT /api/auth/reset-password/:id/:token
 // @access  Public
 exports.resetPassword = async (req, res, next) => {
+  let claimedJti = null;
   try {
-    const { id, token } = req.params;
-    const { password } = req.body;
+    const { id, token } = req.params || {};
+    const { password } = req.body || {};
 
-    if (!password) {
-      return res.status(400).json({ success: false, error: 'Please provide a new password' });
+    if (!id || !token) {
+      return res.status(400).json({ success: false, error: 'Invalid or expired token' });
+    }
+
+    if (!password || typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({ success: false, error: 'Password must be at least 6 characters long' });
     }
 
     const user = await prisma.user.findUnique({ where: { id } });
@@ -243,24 +307,44 @@ exports.resetPassword = async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'Invalid or expired token' });
     }
 
-    const secret = process.env.JWT_SECRET + user.password;
+    if (!process.env.JWT_SECRET) {
+      throw new Error('JWT_SECRET is not configured');
+    }
+
+    const secret = `${process.env.JWT_SECRET}${user.password}`;
+    let decoded;
     try {
-      jwt.verify(token, secret);
+      decoded = jwt.verify(token, secret);
     } catch (err) {
       return res.status(400).json({ success: false, error: 'Invalid or expired token' });
     }
 
-    // Hash new password
+    if (
+      !decoded ||
+      decoded.id !== user.id ||
+      decoded.email !== user.email ||
+      (decoded.purpose && decoded.purpose !== 'password-reset')
+    ) {
+      return res.status(400).json({ success: false, error: 'Invalid or expired token' });
+    }
+
+    if (decoded.jti && !claimResetToken(decoded.jti, decoded.exp)) {
+      return res.status(400).json({ success: false, error: 'Invalid or expired token' });
+    }
+    claimedJti = decoded.jti || null;
+
+    // Hash new password (changing user.password invalidates this reset token permanently)
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
     await prisma.user.update({
-      where: { id },
-      data: { password: hashedPassword }
+      where: { id: user.id },
+      data: { password: hashedPassword },
     });
 
-    res.status(200).json({ success: true, message: 'Password has been reset successfully' });
+    return res.status(200).json({ success: true, message: 'Password has been reset successfully' });
   } catch (error) {
+    releaseResetToken(claimedJti);
     next(error);
   }
 };
