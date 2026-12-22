@@ -1,6 +1,7 @@
 const bcrypt = require("bcryptjs");
 const { prisma } = require("../config/db");
 const { logAdminAction } = require("../utils/auditLogger");
+const notificationService = require('../notification.service');
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const getTrend = (curr, prev) => {
   if (prev === 0) {
@@ -1121,8 +1122,19 @@ exports.deleteAdminUser = async (req, res, next) => {
         error: "User not found.",
       });
     }
+    const enrollmentCount = await prisma.enrollment.count({
+  where: { userId: req.params.id },
+});
+
+if (enrollmentCount > 0) {
+  return res.status(409).json({
+    success: false,
+    error: "Cannot delete a student with existing enrollments.",
+  });
+}
 
     await prisma.user.delete({
+
       where: { id: req.params.id },
     });
 
@@ -1307,6 +1319,96 @@ exports.createInstructor = async (req, res, next) => {
     next(error);
   }
 };
+// @desc    Create a student
+// @route   POST /api/v1/admin/users
+// @access  Private/Admin
+exports.createStudent = async (req, res, next) => {
+  try {
+    const {
+      name,
+      email,
+      password,
+      bio,
+      avatar,
+      status = "pending",
+    } = req.body;
+
+    if (!name?.trim() || !email?.trim() || !password) {
+      return res.status(400).json({
+        success: false,
+        error: "Name, email, and password are required.",
+      });
+    }
+
+    if (typeof password !== "string" || password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        error: "Password must be at least 8 characters long.",
+      });
+    }
+
+    if (!["pending", "approved", "rejected", "suspended"].includes(status)) {
+      return res.status(400).json({
+        success: false,
+        error: "Invalid student status.",
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existingUser = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true },
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        error: "A user with this email already exists.",
+      });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    const student = await prisma.user.create({
+      data: {
+        name: name.trim(),
+        email: normalizedEmail,
+        password: hashedPassword,
+        role: "user",
+        status,
+        bio: bio?.trim() || null,
+        avatar: avatar || null,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+        bio: true,
+        avatar: true,
+        createdAt: true,
+      },
+    });
+
+    await logAdminAction({
+      adminId: req.user.id,
+      action: "CREATE",
+      resource: "STUDENT",
+      resourceId: student.id,
+      details: `Created student "${student.name}"`,
+    });
+
+    return res.status(201).json({
+      success: true,
+      data: student,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 
 // @desc    Update instructor
 // @route   PUT /api/admin/instructors/:id
@@ -1431,10 +1533,12 @@ exports.deleteInstructor = async (req, res, next) => {
     const instructorId = existingInstructor.id;
     const instructorName = existingInstructor.name;
 
+
+
+
     await prisma.user.delete({
       where: { id: req.params.id },
     });
-
     // Audit Log
     await logAdminAction({
       adminId: req.user.id,
@@ -1825,3 +1929,4 @@ exports.getApprovedCertificates = async (req, res, next) => {
     next(error);
   }
 };
+
