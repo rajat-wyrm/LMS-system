@@ -7,8 +7,15 @@ let io = null;
 
 // Mirrors the CORS allow-list used by the REST API in src/app.js (BUG-10).
 const allowedOrigins = [
-  ...(process.env.CORS_ALLOWED_ORIGINS || '')
-    .split(',')
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://localhost:8080",
+  "http://localhost:8081",
+  "http://localhost:8082",
+  "http://localhost:5173",
+  "http://localhost:5174",
+  ...(process.env.CORS_ALLOWED_ORIGINS || "")
+    .split(",")
     .map((o) => o.trim())
     .filter(Boolean),
   ...(process.env.CLIENT_URL ? [process.env.CLIENT_URL.trim()] : []),
