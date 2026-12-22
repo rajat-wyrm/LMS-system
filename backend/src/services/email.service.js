@@ -102,6 +102,8 @@ const resetTransporter = () => {
   cachedConfigKey = null;
 };
 
+const hasActiveTransport = () => Boolean(customTransporter) || isEmailConfigured();
+
 const isConfigurationError = (err) => {
   const msg = err?.message || '';
   return (
@@ -118,10 +120,39 @@ const isConfigurationError = (err) => {
 
 const sanitizeErrorMessage = (message) => {
   let sanitized = String(message || 'Unknown email error');
-  const secrets = [process.env.SMTP_PASS, process.env.EMAIL_PASS].filter(Boolean);
-  for (const secret of secrets) {
-    sanitized = sanitized.split(secret).join('[REDACTED]');
+
+  const rawSecrets = [
+    process.env.SMTP_PASS,
+    process.env.EMAIL_PASS,
+    process.env.SMTP_USER,
+    process.env.EMAIL_USER,
+    process.env.REDIS_PASSWORD,
+    process.env.JWT_SECRET,
+  ].filter((val) => typeof val === 'string' && val.length > 0);
+
+  const encodedSecrets = [];
+  for (const secret of rawSecrets) {
+    encodedSecrets.push(Buffer.from(secret, 'utf8').toString('base64'));
   }
+
+  const smtpUser = process.env.SMTP_USER || process.env.EMAIL_USER;
+  const smtpPass = process.env.SMTP_PASS ?? process.env.EMAIL_PASS;
+  if (smtpUser && smtpPass) {
+    encodedSecrets.push(
+      Buffer.from(`\0${smtpUser}\0${smtpPass}`, 'utf8').toString('base64')
+    );
+  }
+
+  for (const secret of [...rawSecrets, ...encodedSecrets]) {
+    if (secret) {
+      sanitized = sanitized.split(secret).join('[REDACTED]');
+    }
+  }
+
+  // Redact credentialed URLs (e.g. smtp://user:pass@host or redis://:pass@host) and AUTH payloads
+  sanitized = sanitized.replace(/:\/\/[^:@/\s]*:[^@/\s]+@/g, '://[REDACTED]@');
+  sanitized = sanitized.replace(/\b(AUTH\s+(?:PLAIN|LOGIN))\s+[A-Za-z0-9+/=]+/gi, '$1 [REDACTED]');
+
   return sanitized;
 };
 
@@ -215,6 +246,7 @@ const sendEmailWithRetry = async (
 module.exports = {
   getEmailConfig,
   isEmailConfigured,
+  hasActiveTransport,
   isConfigurationError,
   sanitizeErrorMessage,
   getTransporter,

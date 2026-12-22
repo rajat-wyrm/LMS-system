@@ -1,7 +1,7 @@
 const { Queue } = require('bullmq');
 const IORedis = require('ioredis');
 const logger = require('../utils/logger');
-const { sendEmailWithRetry } = require('../services/email.service');
+const { sendEmailWithRetry, sanitizeErrorMessage } = require('../services/email.service');
 
 const EMAIL_QUEUE_NAME = 'email-queue';
 
@@ -33,7 +33,10 @@ const createQueueConnection = () => {
   const opts = getRedisConnectionOptions();
   const client = opts.url ? new IORedis(opts.url, opts) : new IORedis(opts);
   client.on('error', (err) => {
-    logger.warn({ code: err?.code, message: err?.message }, '[EmailQueue] Redis connection error');
+    logger.warn(
+      { code: err?.code, message: sanitizeErrorMessage(err?.message) },
+      '[EmailQueue] Redis connection error'
+    );
   });
   client.on('end', () => {
     // Allow future addEmailJob calls to reconnect cleanly if Redis restarts
@@ -86,7 +89,10 @@ const ensureEmailQueue = async () => {
     defaultJobOptions: getDefaultJobOptions(),
   });
   emailQueueInstance.on('error', (err) => {
-    logger.warn({ code: err?.code, message: err?.message }, '[EmailQueue] Queue error');
+    logger.warn(
+      { code: err?.code, message: sanitizeErrorMessage(err?.message) },
+      '[EmailQueue] Queue error'
+    );
   });
 
   return emailQueueInstance;
@@ -149,14 +155,14 @@ const addEmailJob = async (emailData, jobOptions = {}) => {
   } catch (err) {
     if (!isRedisUnavailableError(err)) {
       logger.error(
-        { to: emailData?.to, code: err?.code, message: err?.message },
+        { to: emailData?.to, code: err?.code, message: sanitizeErrorMessage(err?.message) },
         '[EmailQueue] Failed to enqueue email job'
       );
       throw err;
     }
 
     logger.warn(
-      { to: emailData?.to, code: err?.code, message: err?.message },
+      { to: emailData?.to, code: err?.code, message: sanitizeErrorMessage(err?.message) },
       '[EmailQueue] Redis unavailable; falling back to direct email delivery'
     );
 
@@ -180,7 +186,7 @@ const closeEmailQueue = async () => {
     try {
       await emailQueueInstance.close();
     } catch (err) {
-      logger.warn({ message: err?.message }, '[EmailQueue] Error closing queue');
+      logger.warn({ message: sanitizeErrorMessage(err?.message) }, '[EmailQueue] Error closing queue');
     }
     emailQueueInstance = null;
   }

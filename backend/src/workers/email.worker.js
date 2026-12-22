@@ -90,7 +90,10 @@ const startEmailWorker = async () => {
     : new IORedis(workerOpts);
 
   connection.on('error', (err) => {
-    logger.error({ code: err?.code, message: err?.message }, '[EmailWorker] Redis connection error');
+    logger.error(
+      { code: err?.code, message: sanitizeErrorMessage(err?.message) },
+      '[EmailWorker] Redis connection error'
+    );
   });
 
   const worker = new Worker(EMAIL_QUEUE_NAME, processEmailJob, {
@@ -146,7 +149,10 @@ const closeEmailWorker = async () => {
       await workerToClose.close();
       logger.info('[EmailWorker] Background email worker closed');
     } catch (err) {
-      logger.error({ message: err?.message }, '[EmailWorker] Error closing email worker');
+      logger.error(
+        { message: sanitizeErrorMessage(err?.message) },
+        '[EmailWorker] Error closing email worker'
+      );
     }
   }
 

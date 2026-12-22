@@ -314,15 +314,17 @@ test('resetPassword updates password once, enforces expiration, and blocks token
   };
 
   const originalFindUnique = prisma.user.findUnique;
-  const originalUpdate = prisma.user.update;
+  const originalUpdateMany = prisma.user.updateMany;
 
   prisma.user.findUnique = async ({ where }) => {
     return where.id === userState.id ? { ...userState } : null;
   };
-  prisma.user.update = async ({ where, data }) => {
-    assert.equal(where.id, userState.id);
-    userState.password = data.password;
-    return { ...userState };
+  prisma.user.updateMany = async ({ where, data }) => {
+    if (where.id === userState.id && where.password === userState.password) {
+      userState.password = data.password;
+      return { count: 1 };
+    }
+    return { count: 0 };
   };
 
   try {
@@ -385,7 +387,7 @@ test('resetPassword updates password once, enforces expiration, and blocks token
     assert.equal(res3.payload.success, false);
   } finally {
     prisma.user.findUnique = originalFindUnique;
-    prisma.user.update = originalUpdate;
+    prisma.user.updateMany = originalUpdateMany;
     if (prevSecret === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = prevSecret;
   }
@@ -463,15 +465,163 @@ test('forgotPassword returns 200 without sending email when user does not exist'
   }
 });
 
-test('emailService redacts SMTP_PASS from failure error logs', async () => {
+test('forgotPassword returns 503 immediately when SMTP is not configured even if queue is active', async () => {
+  const prevHost = process.env.SMTP_HOST;
+  const prevService = process.env.SMTP_SERVICE;
+  const prevUser = process.env.SMTP_USER;
   const prevPass = process.env.SMTP_PASS;
   const prevFrom = process.env.EMAIL_FROM;
+  delete process.env.SMTP_HOST;
+  delete process.env.SMTP_SERVICE;
+  delete process.env.SMTP_USER;
+  delete process.env.SMTP_PASS;
+  delete process.env.EMAIL_FROM;
+  emailService.resetTransporter();
+
+  let queueCalled = false;
+  emailQueueModule.setEmailQueue({
+    add: async () => {
+      queueCalled = true;
+      return { id: 'should-not-enqueue' };
+    },
+  });
+
+  try {
+    const res = createMockRes();
+    await authController.forgotPassword(
+      { body: { email: 'user@example.com' } },
+      res,
+      (err) => {
+        throw err;
+      }
+    );
+
+    assert.equal(res.statusCode, 503);
+    assert.equal(res.payload.success, false);
+    assert.equal(queueCalled, false);
+  } finally {
+    emailQueueModule.resetEmailQueue();
+    await emailQueueModule.closeEmailQueue();
+    if (prevHost === undefined) delete process.env.SMTP_HOST;
+    else process.env.SMTP_HOST = prevHost;
+    if (prevService === undefined) delete process.env.SMTP_SERVICE;
+    else process.env.SMTP_SERVICE = prevService;
+    if (prevUser === undefined) delete process.env.SMTP_USER;
+    else process.env.SMTP_USER = prevUser;
+    if (prevPass === undefined) delete process.env.SMTP_PASS;
+    else process.env.SMTP_PASS = prevPass;
+    if (prevFrom === undefined) delete process.env.EMAIL_FROM;
+    else process.env.EMAIL_FROM = prevFrom;
+  }
+});
+
+test('resetPassword requires exact purpose password-reset and enforces atomic single-use across concurrent requests', async () => {
+  const prevSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = 'test-jwt-secret-key';
+
+  const userState = {
+    id: 'user-atomic-1',
+    email: 'atomic@example.com',
+    password: 'initial-password-hash',
+  };
+
+  const originalFindUnique = prisma.user.findUnique;
+  const originalUpdateMany = prisma.user.updateMany;
+
+  prisma.user.findUnique = async ({ where }) => {
+    return where.id === userState.id ? { ...userState } : null;
+  };
+  prisma.user.updateMany = async ({ where, data }) => {
+    if (where.id === userState.id && where.password === userState.password) {
+      userState.password = data.password;
+      return { count: 1 };
+    }
+    return { count: 0 };
+  };
+
+  try {
+    // Token without purpose claim must be rejected
+    const missingPurposeToken = jwt.sign(
+      { id: userState.id, email: userState.email },
+      `${process.env.JWT_SECRET}${userState.password}`,
+      { expiresIn: '15m' }
+    );
+    const resMissing = createMockRes();
+    await authController.resetPassword(
+      { params: { id: userState.id, token: missingPurposeToken }, body: { password: 'NewPassword123!' } },
+      resMissing,
+      (err) => {
+        throw err;
+      }
+    );
+    assert.equal(resMissing.statusCode, 400);
+
+    // Token with wrong purpose claim must be rejected
+    const wrongPurposeToken = jwt.sign(
+      { id: userState.id, email: userState.email, purpose: 'access' },
+      `${process.env.JWT_SECRET}${userState.password}`,
+      { expiresIn: '15m' }
+    );
+    const resWrong = createMockRes();
+    await authController.resetPassword(
+      { params: { id: userState.id, token: wrongPurposeToken }, body: { password: 'NewPassword123!' } },
+      resWrong,
+      (err) => {
+        throw err;
+      }
+    );
+    assert.equal(resWrong.statusCode, 400);
+
+    // Concurrent replay with same valid token: only one succeeds atomically
+    const validToken = jwt.sign(
+      { id: userState.id, email: userState.email, purpose: 'password-reset' },
+      `${process.env.JWT_SECRET}${userState.password}`,
+      { expiresIn: '15m' }
+    );
+    const r1 = createMockRes();
+    const r2 = createMockRes();
+    await Promise.all([
+      authController.resetPassword(
+        { params: { id: userState.id, token: validToken }, body: { password: 'ConcurrentPass1!' } },
+        r1,
+        (err) => {
+          throw err;
+        }
+      ),
+      authController.resetPassword(
+        { params: { id: userState.id, token: validToken }, body: { password: 'ConcurrentPass2!' } },
+        r2,
+        (err) => {
+          throw err;
+        }
+      ),
+    ]);
+
+    const statuses = [r1.statusCode, r2.statusCode].sort();
+    assert.deepEqual(statuses, [200, 400]);
+  } finally {
+    prisma.user.findUnique = originalFindUnique;
+    prisma.user.updateMany = originalUpdateMany;
+    if (prevSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = prevSecret;
+  }
+});
+
+test('emailService redacts SMTP credentials, base64 AUTH, and URLs from error logs', async () => {
+  const prevUser = process.env.SMTP_USER;
+  const prevPass = process.env.SMTP_PASS;
+  const prevFrom = process.env.EMAIL_FROM;
+  process.env.SMTP_USER = 'smtp-login-user';
   process.env.SMTP_PASS = 'very-secret-smtp-password';
   process.env.EMAIL_FROM = 'LMS <no-reply@example.com>';
 
+  const authPlain = Buffer.from('\0smtp-login-user\0very-secret-smtp-password', 'utf8').toString('base64');
+
   emailService.setTransporter({
     sendMail: async () => {
-      throw new Error('Auth failed for password very-secret-smtp-password');
+      throw new Error(
+        `AUTH PLAIN ${authPlain} failed for smtp://smtp-login-user:very-secret-smtp-password@smtp.example.com:587`
+      );
     },
   });
 
@@ -489,10 +639,14 @@ test('emailService redacts SMTP_PASS from failure error logs', async () => {
     );
     const errorLogText = loggedErrors.join('\n');
     assert.equal(errorLogText.includes('very-secret-smtp-password'), false);
+    assert.equal(errorLogText.includes('smtp-login-user'), false);
+    assert.equal(errorLogText.includes(authPlain), false);
     assert.equal(errorLogText.includes('[REDACTED]'), true);
   } finally {
     logger.error = originalError;
     emailService.resetTransporter();
+    if (prevUser === undefined) delete process.env.SMTP_USER;
+    else process.env.SMTP_USER = prevUser;
     if (prevPass === undefined) delete process.env.SMTP_PASS;
     else process.env.SMTP_PASS = prevPass;
     if (prevFrom === undefined) delete process.env.EMAIL_FROM;
@@ -578,7 +732,7 @@ test('end-to-end forgot-password and reset-password over Express routes and real
   };
 
   const originalFindUnique = prisma.user.findUnique;
-  const originalUpdate = prisma.user.update;
+  const originalUpdateMany = prisma.user.updateMany;
 
   prisma.user.findUnique = async ({ where }) => {
     if (where.email === userState.email || where.id === userState.id) {
@@ -586,10 +740,12 @@ test('end-to-end forgot-password and reset-password over Express routes and real
     }
     return null;
   };
-  prisma.user.update = async ({ where, data }) => {
-    assert.equal(where.id, userState.id);
-    userState.password = data.password;
-    return { ...userState };
+  prisma.user.updateMany = async ({ where, data }) => {
+    if (where.id === userState.id && where.password === userState.password) {
+      userState.password = data.password;
+      return { count: 1 };
+    }
+    return { count: 0 };
   };
 
   const app = express();
@@ -631,7 +787,7 @@ test('end-to-end forgot-password and reset-password over Express routes and real
     assert.equal(replayRes.body.success, false);
   } finally {
     prisma.user.findUnique = originalFindUnique;
-    prisma.user.update = originalUpdate;
+    prisma.user.updateMany = originalUpdateMany;
     emailService.resetTransporter();
     await emailQueueModule.closeEmailQueue();
     await new Promise((resolve) => smtpServer.close(resolve));

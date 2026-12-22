@@ -4,38 +4,10 @@ const jwt = require('jsonwebtoken');
 const { prisma } = require('../config/db');
 const { generateToken } = require('../utils/jwt.util');
 const { addEmailJob } = require('../queues/email.queue');
+const { hasActiveTransport, sanitizeErrorMessage } = require('../services/email.service');
 const logger = require('../utils/logger');
 
 const RESET_TOKEN_TTL = process.env.RESET_PASSWORD_EXPIRES_IN || '15m';
-// In-process single-use guard to block concurrent replay before DB update completes.
-// Updating user.password invalidates the JWT secret across all processes/restarts.
-const consumedResetTokens = new Map();
-
-const pruneConsumedResetTokens = () => {
-  const nowSec = Math.floor(Date.now() / 1000);
-  for (const [jti, expSec] of consumedResetTokens.entries()) {
-    if (expSec <= nowSec) {
-      consumedResetTokens.delete(jti);
-    }
-  }
-};
-
-const claimResetToken = (jti, expSec) => {
-  if (!jti) return true;
-  pruneConsumedResetTokens();
-  if (consumedResetTokens.has(jti)) {
-    return false;
-  }
-  const fallbackExp = Math.floor(Date.now() / 1000) + 15 * 60;
-  consumedResetTokens.set(jti, expSec || fallbackExp);
-  return true;
-};
-
-const releaseResetToken = (jti) => {
-  if (jti) {
-    consumedResetTokens.delete(jti);
-  }
-};
 
 const DEMO_USERS = {
   'admin.amit@lms.com': {
@@ -230,6 +202,14 @@ exports.forgotPassword = async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'Please provide an email' });
     }
 
+    if (!hasActiveTransport()) {
+      logger.error('[Auth] Password reset requested while email transport is not configured');
+      return res.status(503).json({
+        success: false,
+        error: 'Email service is not configured. Please try again later.',
+      });
+    }
+
     const normalizedEmail = email.trim().toLowerCase();
     const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (!user) {
@@ -267,7 +247,11 @@ exports.forgotPassword = async (req, res, next) => {
       });
     } catch (emailErr) {
       logger.error(
-        { code: emailErr?.code, responseCode: emailErr?.responseCode, message: emailErr?.message },
+        {
+          code: emailErr?.code,
+          responseCode: emailErr?.responseCode,
+          message: sanitizeErrorMessage(emailErr?.message),
+        },
         '[Auth] Failed to send password reset email'
       );
       return res.status(503).json({
@@ -289,7 +273,6 @@ exports.forgotPassword = async (req, res, next) => {
 // @route   PUT /api/auth/reset-password/:id/:token
 // @access  Public
 exports.resetPassword = async (req, res, next) => {
-  let claimedJti = null;
   try {
     const { id, token } = req.params || {};
     const { password } = req.body || {};
@@ -323,28 +306,29 @@ exports.resetPassword = async (req, res, next) => {
       !decoded ||
       decoded.id !== user.id ||
       decoded.email !== user.email ||
-      (decoded.purpose && decoded.purpose !== 'password-reset')
+      decoded.purpose !== 'password-reset'
     ) {
       return res.status(400).json({ success: false, error: 'Invalid or expired token' });
     }
 
-    if (decoded.jti && !claimResetToken(decoded.jti, decoded.exp)) {
-      return res.status(400).json({ success: false, error: 'Invalid or expired token' });
-    }
-    claimedJti = decoded.jti || null;
-
-    // Hash new password (changing user.password invalidates this reset token permanently)
+    // Hash new password and atomically update only if password hash has not changed
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    await prisma.user.update({
-      where: { id: user.id },
+    const updateResult = await prisma.user.updateMany({
+      where: {
+        id: user.id,
+        password: user.password,
+      },
       data: { password: hashedPassword },
     });
 
+    if (!updateResult || updateResult.count === 0) {
+      return res.status(400).json({ success: false, error: 'Invalid or expired token' });
+    }
+
     return res.status(200).json({ success: true, message: 'Password has been reset successfully' });
   } catch (error) {
-    releaseResetToken(claimedJti);
     next(error);
   }
 };
