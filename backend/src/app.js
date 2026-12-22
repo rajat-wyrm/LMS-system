@@ -77,6 +77,13 @@ const app = express();
 // Single source of truth: CORS_ALLOWED_ORIGINS (comma-separated).
 // CLIENT_URL is kept for backwards compatibility.
 const allowedOrigins = [
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://localhost:8080",
+  "http://localhost:8081",
+  "http://localhost:8082",
+  "http://localhost:5173",
+  "http://localhost:5174",
   ...(process.env.CORS_ALLOWED_ORIGINS || "")
     .split(",")
     .map((o) => o.trim())
