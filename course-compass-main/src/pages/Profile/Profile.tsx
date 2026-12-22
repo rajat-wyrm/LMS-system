@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/store/AuthContext";
 import { profileApi } from "@/api/profile.api";
 import { User, Lock, Save, Mail, Edit3, Camera, Eye, EyeOff } from "lucide-react";
@@ -27,7 +27,11 @@ const Profile = () => {
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
+    // Sync form fields when user data loads (e.g. after a page refresh)
+  useEffect(() => {
+    setName(user?.name || "");
+    setBio(user?.bio || "");
+  }, [user?.name, user?.bio]);
   if (!user) return null;
 
   const handleSaveInfo = async (e: React.FormEvent) => {
