@@ -11,7 +11,11 @@ function retentionColor(pct) {
 }
 
 const CohortRetention = ({ data, loading }) => {
-  const { weeks = [], cohorts = [] } = data || {};
+  const { weeks = [], cohorts = [], available, reason } = data || {};
+  const unavailableMessage =
+    available === false
+      ? reason || 'Cohort retention metrics are currently unavailable.'
+      : 'No retention data has been recorded yet.';
 
   return (
     <motion.section
@@ -37,7 +41,7 @@ const CohortRetention = ({ data, loading }) => {
         </div>
       </div>
 
-      {loading ? <p className="admin-text-secondary text-sm py-8">Loading retention data…</p> : !cohorts.length ? <p className="admin-text-secondary text-sm py-8">No retention data has been recorded yet.</p> : <table className="w-full min-w-[320px] text-xs border-collapse">
+      {loading ? <p className="admin-text-secondary text-sm py-8">Loading retention data…</p> : !cohorts.length ? <p className="admin-text-secondary text-sm py-8">{unavailableMessage}</p> : <table className="w-full min-w-[320px] text-xs border-collapse">
         <thead>
           <tr>
             <th className="text-left py-2 pr-2 admin-text-secondary font-semibold">Cohort</th>

@@ -28,6 +28,8 @@ const FunnelAnalytics = ({ data = [], loading = false }) => (
     <div className="space-y-3">
       {loading ? (
         <div className="h-32 rounded-xl animate-pulse bg-[var(--admin-surface-raised)]" />
+      ) : !data.length ? (
+        <p className="admin-text-secondary text-sm py-8">No funnel data for the selected range.</p>
       ) : data.map((stage, index) => {
         const widthPct = 100 - index * 14;
         return (
