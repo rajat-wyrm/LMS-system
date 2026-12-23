@@ -797,3 +797,172 @@ test('end-to-end forgot-password and reset-password over Express routes and real
     });
   }
 });
+
+test('requestLogger and pino-http redact reset tokens from request URLs', async () => {
+  const express = require('express');
+  const pino = require('pino');
+  const pinoHttp = require('pino-http');
+  const { Writable } = require('stream');
+  const requestLogger = require('../src/middlewares/requestLogger');
+  const { createPinoHttpOptions, redactSensitiveUrl } = require('../src/utils/redactUrl');
+
+  assert.equal(
+    redactSensitiveUrl('/api/auth/reset-password/user-1/secret-jwt-token?foo=bar'),
+    '/api/auth/reset-password/user-1/[REDACTED]?foo=bar'
+  );
+  assert.equal(
+    redactSensitiveUrl('/api/v1/auth/reset-password/user-2/another-token'),
+    '/api/v1/auth/reset-password/user-2/[REDACTED]'
+  );
+
+  // Capture pino-http logs
+  const pinoLogs = [];
+  const stream = new Writable({
+    write(chunk, _enc, cb) {
+      pinoLogs.push(chunk.toString());
+      cb();
+    },
+  });
+  const testPinoLogger = pino(stream);
+
+  const app = express();
+  app.use(pinoHttp(createPinoHttpOptions(testPinoLogger)));
+  app.use(requestLogger);
+  app.put('/api/auth/reset-password/:id/:token', (_req, res) => res.status(200).json({ ok: true }));
+
+  const originalInfo = logger.info;
+  const customLogEntries = [];
+  logger.info = (...args) => customLogEntries.push(JSON.stringify(args));
+  try {
+    const res = await request(app)
+      .put('/api/auth/reset-password/user-redact-1/super-secret-reset-token')
+      .send({});
+
+    assert.equal(res.status, 200);
+
+    const pinoOutput = pinoLogs.join('\n');
+    assert.equal(pinoOutput.includes('super-secret-reset-token'), false);
+    assert.equal(pinoOutput.includes('/api/auth/reset-password/user-redact-1/[REDACTED]'), true);
+
+    const customLogs = customLogEntries.join('\n');
+    assert.equal(customLogs.includes('super-secret-reset-token'), false);
+    assert.equal(customLogs.includes('/api/auth/reset-password/user-redact-1/[REDACTED]'), true);
+  } finally {
+    logger.info = originalInfo;
+  }
+});
+
+test('forgotPassword email expiry message matches configured RESET_PASSWORD_EXPIRES_IN', async () => {
+  const prevEnv = {
+    JWT_SECRET: process.env.JWT_SECRET,
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_PORT: process.env.SMTP_PORT,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+    RESET_PASSWORD_EXPIRES_IN: process.env.RESET_PASSWORD_EXPIRES_IN,
+  };
+  process.env.JWT_SECRET = 'test-jwt-secret-expiry';
+  process.env.SMTP_HOST = 'smtp.example.com';
+  process.env.SMTP_PORT = '587';
+  process.env.EMAIL_FROM = 'noreply@example.com';
+  process.env.RESET_PASSWORD_EXPIRES_IN = '30m';
+
+  let sentMail = null;
+  emailService.setTransporter({
+    sendMail: async (mail) => {
+      sentMail = mail;
+      return { messageId: 'msg-expiry-1', accepted: [mail.to], rejected: [] };
+    },
+  });
+
+  const originalFindUnique = prisma.user.findUnique;
+  prisma.user.findUnique = async () => ({
+    id: 'user-expiry-1',
+    email: 'expiry@example.com',
+    password: '$2a$10$hashedpassword',
+  });
+
+  const req = { body: { email: 'expiry@example.com' } };
+  const res = createMockRes();
+
+  try {
+    await authController.forgotPassword(req, res, (err) => {
+      throw err;
+    });
+
+    assert.equal(res.statusCode, 200);
+    assert.ok(sentMail, 'Expected password reset email to be sent');
+    assert.match(sentMail.text, /valid for 30 minutes\./);
+    assert.match(sentMail.html, /valid for 30 minutes\./);
+  } finally {
+    prisma.user.findUnique = originalFindUnique;
+    emailService.resetTransporter();
+    Object.entries(prevEnv).forEach(([k, v]) => {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    });
+  }
+});
+
+test('emailService.sendEmail rejects when Nodemailer reports rejected recipients', async () => {
+  const prevEnv = {
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_PORT: process.env.SMTP_PORT,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+  };
+  process.env.SMTP_HOST = 'smtp.example.com';
+  process.env.SMTP_PORT = '587';
+  process.env.EMAIL_FROM = 'noreply@example.com';
+
+  emailService.setTransporter({
+    sendMail: async () => ({
+      messageId: 'msg-rejected-1',
+      accepted: [],
+      rejected: ['bounced@example.com'],
+    }),
+  });
+
+  const originalInfo = logger.info;
+  const originalError = logger.error;
+  const infoLogs = [];
+  const errorLogs = [];
+  logger.info = (...args) => infoLogs.push(JSON.stringify(args));
+  logger.error = (...args) => errorLogs.push(JSON.stringify(args));
+
+  try {
+    await assert.rejects(
+      () =>
+        emailService.sendEmail({
+          to: 'bounced@example.com',
+          subject: 'Password Reset',
+          text: 'Reset body',
+        }),
+      (err) => {
+        assert.equal(err.code, 'ERECIPIENTREJECTED');
+        assert.deepEqual(err.rejected, ['bounced@example.com']);
+        return true;
+      }
+    );
+
+    assert.match(errorLogs.join('\n'), /Email delivery failed/);
+    assert.equal(
+      infoLogs.some((entry) => entry.includes('Email sent successfully')),
+      false
+    );
+  } finally {
+    logger.info = originalInfo;
+    logger.error = originalError;
+    emailService.resetTransporter();
+    Object.entries(prevEnv).forEach(([k, v]) => {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    });
+  }
+});
+
+test('server.js sanitizes worker startup error logs with sanitizeErrorMessage', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const serverSource = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
+
+  assert.match(serverSource, /sanitizeErrorMessage\s*\(\s*workerErr\?\.message\s*\)/);
+});

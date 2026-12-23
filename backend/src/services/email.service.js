@@ -189,6 +189,16 @@ const sendEmail = async ({ to, subject, text, html, body }) => {
       html,
     });
 
+    if (Array.isArray(info?.rejected) && info.rejected.length > 0) {
+      const rejectionErr = new Error(
+        `Email delivery rejected for recipient(s): ${info.rejected.join(', ')}`
+      );
+      rejectionErr.code = 'ERECIPIENTREJECTED';
+      rejectionErr.rejected = info.rejected;
+      rejectionErr.accepted = info?.accepted || [];
+      throw rejectionErr;
+    }
+
     logger.info(
       { messageId: info?.messageId, to: to.trim() },
       '[EmailService] Email sent successfully'

@@ -8,6 +8,7 @@ const { connectDB, prisma } = require('./src/config/db');
 const { initSocket } = require('./src/socket.service');
 
 const logger = require('./src/utils/logger');
+const { sanitizeErrorMessage } = require('./src/services/email.service');
 const redisClient = require('./src/services/redis.service');
 
 const PORT = process.env.PORT || 5000;
@@ -18,7 +19,10 @@ connectDB()
     try {
       await startEmailWorker();
     } catch (workerErr) {
-      logger.error({ message: workerErr?.message }, 'Failed to start email worker');
+      logger.error(
+        { code: workerErr?.code, message: sanitizeErrorMessage(workerErr?.message) },
+        'Failed to start email worker'
+      );
     }
 
     const httpServer = http.createServer(app);

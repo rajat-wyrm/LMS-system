@@ -9,6 +9,69 @@ const logger = require('../utils/logger');
 
 const RESET_TOKEN_TTL = process.env.RESET_PASSWORD_EXPIRES_IN || '15m';
 
+const EXPIRY_UNIT_LABELS = {
+  s: ['second', 'seconds'],
+  sec: ['second', 'seconds'],
+  secs: ['second', 'seconds'],
+  second: ['second', 'seconds'],
+  seconds: ['second', 'seconds'],
+  m: ['minute', 'minutes'],
+  min: ['minute', 'minutes'],
+  mins: ['minute', 'minutes'],
+  minute: ['minute', 'minutes'],
+  minutes: ['minute', 'minutes'],
+  h: ['hour', 'hours'],
+  hr: ['hour', 'hours'],
+  hrs: ['hour', 'hours'],
+  hour: ['hour', 'hours'],
+  hours: ['hour', 'hours'],
+  d: ['day', 'days'],
+  day: ['day', 'days'],
+  days: ['day', 'days'],
+};
+
+const formatExpiryDuration = (ttl) => {
+  if (typeof ttl === 'number') {
+    const seconds = ttl;
+    if (seconds > 0 && seconds % 3600 === 0) {
+      const hours = seconds / 3600;
+      return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+    }
+    if (seconds > 0 && seconds % 60 === 0) {
+      const minutes = seconds / 60;
+      return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+    }
+    return `${seconds} ${seconds === 1 ? 'second' : 'seconds'}`;
+  }
+
+  if (typeof ttl === 'string') {
+    const trimmed = ttl.trim();
+    if (/^\d+$/.test(trimmed)) {
+      const ms = Number(trimmed);
+      if (ms > 0 && ms % 60000 === 0) {
+        const minutes = ms / 60000;
+        return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+      }
+      if (ms > 0 && ms % 1000 === 0) {
+        const seconds = ms / 1000;
+        return `${seconds} ${seconds === 1 ? 'second' : 'seconds'}`;
+      }
+      return `${ms} ms`;
+    }
+
+    const match = trimmed.match(/^(\d+)\s*([a-zA-Z]+)$/);
+    if (match) {
+      const amount = Number(match[1]);
+      const unitPair = EXPIRY_UNIT_LABELS[match[2].toLowerCase()];
+      if (unitPair) {
+        return `${amount} ${amount === 1 ? unitPair[0] : unitPair[1]}`;
+      }
+    }
+  }
+
+  return String(ttl);
+};
+
 const DEMO_USERS = {
   'admin.amit@lms.com': {
     id: 'demo-admin',
@@ -222,6 +285,8 @@ exports.forgotPassword = async (req, res, next) => {
     }
 
     // Generate short-lived, single-use token signed with user's current password hash
+    const resetTokenTtl = process.env.RESET_PASSWORD_EXPIRES_IN || RESET_TOKEN_TTL;
+    const expiryLabel = formatExpiryDuration(resetTokenTtl);
     const secret = `${process.env.JWT_SECRET}${user.password}`;
     const token = jwt.sign(
       {
@@ -231,7 +296,7 @@ exports.forgotPassword = async (req, res, next) => {
         jti: crypto.randomUUID(),
       },
       secret,
-      { expiresIn: RESET_TOKEN_TTL }
+      { expiresIn: resetTokenTtl }
     );
 
     const clientUrl = (process.env.CLIENT_URL || 'http://localhost:3000').replace(/\/+$/, '');
@@ -242,8 +307,8 @@ exports.forgotPassword = async (req, res, next) => {
         type: 'password-reset',
         to: user.email,
         subject: 'Password Reset Request - LMS',
-        text: `You requested a password reset. Click the link below to reset it:\n\n${resetLink}\n\nThis link is valid for 15 minutes. If you did not request this, please ignore this email.`,
-        html: `<p>You requested a password reset.</p><p>Click the link below to reset your password:</p><p><a href="${resetLink}">Reset Password</a></p><p>This link is valid for 15 minutes. If you did not request this, please ignore this email.</p>`,
+        text: `You requested a password reset. Click the link below to reset it:\n\n${resetLink}\n\nThis link is valid for ${expiryLabel}. If you did not request this, please ignore this email.`,
+        html: `<p>You requested a password reset.</p><p>Click the link below to reset your password:</p><p><a href="${resetLink}">Reset Password</a></p><p>This link is valid for ${expiryLabel}. If you did not request this, please ignore this email.</p>`,
       });
     } catch (emailErr) {
       logger.error(
