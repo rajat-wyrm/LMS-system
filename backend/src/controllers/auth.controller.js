@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const { prisma } = require('../config/db');
 const { generateToken } = require('../utils/jwt.util');
 const { addEmailJob } = require('../queues/email.queue');
+const logger = require('../utils/logger');
 
 const DEMO_USERS = {
   'admin.amit@lms.com': {
@@ -209,17 +210,21 @@ exports.forgotPassword = async (req, res, next) => {
 
     const resetLink = `${process.env.CLIENT_URL || 'http://localhost:3000'}/reset-password/${user.id}/${token}`;
     
-    // Dispatch async email job
-    await addEmailJob({
-      to: user.email,
-      subject: 'Password Reset Request - LMS',
-      body: `You requested a password reset. Click the link below to reset it:\n\n${resetLink}\n\nThis link is valid for 15 minutes.`
-    });
+    // The link goes only to the user's email, never into the response or logs
+    try {
+      await addEmailJob({
+        to: user.email,
+        subject: 'Password Reset Request - LMS',
+        body: `You requested a password reset. Click the link below to reset it:\n\n${resetLink}\n\nThis link is valid for 15 minutes.`
+      });
+    } catch {
+      // Same response either way, so a failure does not reveal that the email is registered
+      logger.error('Password reset email could not be queued');
+    }
 
-    res.status(200).json({ 
-      success: true, 
-      message: 'If that email is registered, a reset link has been sent.',
-      resetLink // Keeping for testing, though in production you'd remove this
+    res.status(200).json({
+      success: true,
+      message: 'If that email is registered, a reset link has been sent.'
     });
   } catch (error) {
     next(error);
@@ -254,10 +259,14 @@ exports.resetPassword = async (req, res, next) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    await prisma.user.update({
-      where: { id },
+    // Update only if the password is unchanged, so a link cannot be used twice
+    const { count } = await prisma.user.updateMany({
+      where: { id, password: user.password },
       data: { password: hashedPassword }
     });
+    if (!count) {
+      return res.status(400).json({ success: false, error: 'Invalid or expired token' });
+    }
 
     res.status(200).json({ success: true, message: 'Password has been reset successfully' });
   } catch (error) {
