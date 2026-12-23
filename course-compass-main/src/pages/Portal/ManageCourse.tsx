@@ -84,6 +84,8 @@ const ManageCourse = () => {
   // ── Timeline ──────────────────────────────────────────────────────────────
   const [timeline, setTimeline] = useState<any[]>([]);
   const [timelineLoading, setTimelineLoading] = useState(false);
+  const [deleteCourseLoading, setDeleteCourseLoading] = useState(false);
+  const [showCourseDeleteModal, setShowCourseDeleteModal] = useState(false);
 
   useEffect(() => {
     if (tab === "timeline" && id) {
@@ -102,7 +104,7 @@ const ManageCourse = () => {
   }, [tab, id]);
 
   // ── Guard ──────────────────────────────────────────────────────────────────
-  if (user?.role !== "admin") return <Navigate to="/" replace />;
+
 
   // ── Load course ────────────────────────────────────────────────────────────
   const load = async () => {
@@ -169,8 +171,10 @@ const ManageCourse = () => {
   };
 
   // ── Delete course ────────────────────────────────────────────────────────────
-  const [deleteCourseLoading, setDeleteCourseLoading] = useState(false);
-  const [showCourseDeleteModal, setShowCourseDeleteModal] = useState(false);
+
+
+  // Role guard after all React hooks
+  if (user?.role !== "admin" && user?.role !== "instructor") return <Navigate to="/" replace />;
 
   const handleDeleteCourse = async () => {
     setDeleteCourseLoading(true);
