@@ -219,7 +219,6 @@ exports.forgotPassword = async (req, res, next) => {
     res.status(200).json({ 
       success: true, 
       message: 'If that email is registered, a reset link has been sent.',
-      resetLink // Keeping for testing, though in production you'd remove this
     });
   } catch (error) {
     next(error);
