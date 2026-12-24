@@ -25,38 +25,43 @@ const getEmailConfig = () => {
   return { host, service, port, secure, user, pass, from };
 };
 
-const isEmailConfigured = () => {
-  const { host, service, user, pass, from } = getEmailConfig();
-  if (!host && !service) return false;
-  if (!from) return false;
-
-  const isLocalRelay = host === 'localhost' || host === '127.0.0.1';
-  if (!isLocalRelay && (!user || !pass)) return false;
-  if ((user && !pass) || (!user && pass)) return false;
-
-  return true;
-};
-
-const buildTransportOptions = () => {
-  const { host, service, port, secure, user, pass } = getEmailConfig();
+const getConfigValidationError = (config = getEmailConfig()) => {
+  const { host, service, port, user, pass, from } = config;
 
   if (!host && !service) {
-    throw new Error('Email provider is not configured. Set SMTP_HOST or SMTP_SERVICE.');
+    return 'Email provider is not configured. Set SMTP_HOST or SMTP_SERVICE.';
   }
 
   if ((user && !pass) || (!user && pass)) {
-    throw new Error('Incomplete SMTP credentials. Both SMTP_USER and SMTP_PASS must be set.');
+    return 'Incomplete SMTP credentials. Both SMTP_USER and SMTP_PASS must be set.';
   }
 
   const isLocalRelay = host === 'localhost' || host === '127.0.0.1';
   if (!isLocalRelay && (!user || !pass)) {
-    throw new Error('SMTP_USER and SMTP_PASS environment variables are required.');
+    return 'SMTP_USER and SMTP_PASS environment variables are required.';
   }
 
   if (!Number.isInteger(port) || port <= 0 || port > 65535) {
-    throw new Error('Invalid SMTP_PORT configuration.');
+    return 'Invalid SMTP_PORT configuration.';
   }
 
+  if (!from) {
+    return 'EMAIL_FROM (or SMTP_USER) environment variable is required.';
+  }
+
+  return null;
+};
+
+const isEmailConfigured = () => getConfigValidationError() === null;
+
+const buildTransportOptions = () => {
+  const config = getEmailConfig();
+  const validationError = getConfigValidationError(config);
+  if (validationError) {
+    throw new Error(validationError);
+  }
+
+  const { host, service, port, secure, user, pass } = config;
   const options = service
     ? { service }
     : { host, port, secure };

@@ -6,6 +6,43 @@ const { EMAIL_QUEUE_NAME } = require('../queues/email.queue');
 
 let emailWorkerInstance = null;
 let workerConnection = null;
+let recoveryTimer = null;
+let isShuttingDown = false;
+let startupInProgress = null;
+
+const getWorkerRetryIntervalMs = (options = {}) =>
+  options.retryIntervalMs ?? (Number(process.env.EMAIL_WORKER_RETRY_MS) || 10000);
+
+const clearRecoveryTimer = () => {
+  if (recoveryTimer) {
+    clearTimeout(recoveryTimer);
+    recoveryTimer = null;
+  }
+};
+
+const scheduleWorkerRecovery = (retryIntervalMs) => {
+  if (isShuttingDown || emailWorkerInstance || recoveryTimer) {
+    return;
+  }
+
+  recoveryTimer = setTimeout(() => {
+    recoveryTimer = null;
+    if (isShuttingDown || emailWorkerInstance) {
+      return;
+    }
+
+    startEmailWorker({ retryIntervalMs }).catch((err) => {
+      logger.error(
+        { code: err?.code, message: sanitizeErrorMessage(err?.message) },
+        '[EmailWorker] Scheduled worker recovery attempt failed'
+      );
+    });
+  }, retryIntervalMs);
+
+  if (typeof recoveryTimer.unref === 'function') {
+    recoveryTimer.unref();
+  }
+};
 
 const getWorkerRedisOptions = () => {
   if (process.env.REDIS_URL) {
@@ -65,80 +102,112 @@ const processEmailJob = async (job) => {
   return sendEmail({ to, subject, text, html, body });
 };
 
-const startEmailWorker = async () => {
+const startEmailWorker = async (options = {}) => {
+  isShuttingDown = false;
+
   if (emailWorkerInstance) {
+    clearRecoveryTimer();
     return emailWorkerInstance;
   }
 
-  if (!isEmailConfigured()) {
-    logger.warn(
-      '[EmailWorker] SMTP environment variables are not configured; email delivery will fail until configured.'
-    );
+  if (startupInProgress) {
+    return startupInProgress;
   }
 
-  const reachable = await isRedisReachable();
-  if (!reachable) {
-    logger.warn(
-      '[EmailWorker] Redis is unavailable; background email worker not started (direct fallback delivery will be used).'
-    );
-    return null;
-  }
+  const retryIntervalMs = getWorkerRetryIntervalMs(options);
 
-  const workerOpts = getWorkerRedisOptions();
-  const connection = workerOpts.url
-    ? new IORedis(workerOpts.url, { maxRetriesPerRequest: null })
-    : new IORedis(workerOpts);
+  startupInProgress = (async () => {
+    if (!isEmailConfigured()) {
+      logger.warn(
+        '[EmailWorker] SMTP environment variables are not configured; email delivery will fail until configured.'
+      );
+    }
 
-  connection.on('error', (err) => {
-    logger.error(
-      { code: err?.code, message: sanitizeErrorMessage(err?.message) },
-      '[EmailWorker] Redis connection error'
-    );
+    const reachable = await isRedisReachable();
+    if (!reachable || isShuttingDown) {
+      if (!isShuttingDown) {
+        logger.warn(
+          { retryIntervalMs },
+          '[EmailWorker] Redis is unavailable; background email worker not started. Scheduling recovery check.'
+        );
+        scheduleWorkerRecovery(retryIntervalMs);
+      }
+      return null;
+    }
+
+    clearRecoveryTimer();
+
+    const workerOpts = getWorkerRedisOptions();
+    const connection = workerOpts.url
+      ? new IORedis(workerOpts.url, { maxRetriesPerRequest: null })
+      : new IORedis(workerOpts);
+
+    connection.on('error', (err) => {
+      logger.error(
+        { code: err?.code, message: sanitizeErrorMessage(err?.message) },
+        '[EmailWorker] Redis connection error'
+      );
+    });
+
+    const worker = new Worker(EMAIL_QUEUE_NAME, processEmailJob, {
+      connection,
+      concurrency: Number(process.env.EMAIL_WORKER_CONCURRENCY) || 5,
+    });
+
+    worker.on('completed', (job) => {
+      logger.info(
+        { jobId: job.id, to: job.data?.to },
+        '[EmailWorker] Job completed successfully'
+      );
+    });
+
+    worker.on('failed', (job, err) => {
+      logger.error(
+        {
+          jobId: job?.id,
+          to: job?.data?.to,
+          attemptsMade: job?.attemptsMade,
+          maxAttempts: job?.opts?.attempts,
+          code: err?.code,
+          responseCode: err?.responseCode,
+          message: sanitizeErrorMessage(err?.message),
+        },
+        '[EmailWorker] Job failed'
+      );
+    });
+
+    worker.on('error', (err) => {
+      logger.error(
+        { code: err?.code, message: sanitizeErrorMessage(err?.message) },
+        '[EmailWorker] Worker error'
+      );
+    });
+
+    workerConnection = connection;
+    emailWorkerInstance = worker;
+    logger.info('[EmailWorker] Background email worker started');
+    return emailWorkerInstance;
+  })().finally(() => {
+    startupInProgress = null;
   });
 
-  const worker = new Worker(EMAIL_QUEUE_NAME, processEmailJob, {
-    connection,
-    concurrency: Number(process.env.EMAIL_WORKER_CONCURRENCY) || 5,
-  });
-
-  worker.on('completed', (job) => {
-    logger.info(
-      { jobId: job.id, to: job.data?.to },
-      '[EmailWorker] Job completed successfully'
-    );
-  });
-
-  worker.on('failed', (job, err) => {
-    logger.error(
-      {
-        jobId: job?.id,
-        to: job?.data?.to,
-        attemptsMade: job?.attemptsMade,
-        maxAttempts: job?.opts?.attempts,
-        code: err?.code,
-        responseCode: err?.responseCode,
-        message: sanitizeErrorMessage(err?.message),
-      },
-      '[EmailWorker] Job failed'
-    );
-  });
-
-  worker.on('error', (err) => {
-    logger.error(
-      { code: err?.code, message: sanitizeErrorMessage(err?.message) },
-      '[EmailWorker] Worker error'
-    );
-  });
-
-  workerConnection = connection;
-  emailWorkerInstance = worker;
-  logger.info('[EmailWorker] Background email worker started');
-  return emailWorkerInstance;
+  return startupInProgress;
 };
 
 const getEmailWorker = () => emailWorkerInstance;
 
 const closeEmailWorker = async () => {
+  isShuttingDown = true;
+  clearRecoveryTimer();
+
+  if (startupInProgress) {
+    try {
+      await startupInProgress;
+    } catch {
+      // Ignore startup errors during shutdown
+    }
+  }
+
   const workerToClose = emailWorkerInstance;
   const connToClose = workerConnection;
   emailWorkerInstance = null;

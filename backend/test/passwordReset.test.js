@@ -966,3 +966,323 @@ test('server.js sanitizes worker startup error logs with sanitizeErrorMessage', 
 
   assert.match(serverSource, /sanitizeErrorMessage\s*\(\s*workerErr\?\.message\s*\)/);
 });
+
+test('forgotPassword rejects invalid SMTP configuration including invalid port before accepting request', async () => {
+  const prevEnv = {
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_PORT: process.env.SMTP_PORT,
+    SMTP_USER: process.env.SMTP_USER,
+    SMTP_PASS: process.env.SMTP_PASS,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+  };
+
+  emailService.resetTransporter();
+  process.env.SMTP_HOST = 'smtp.example.com';
+  process.env.SMTP_USER = 'mailer@example.com';
+  process.env.SMTP_PASS = 'secret-pass';
+  process.env.EMAIL_FROM = 'noreply@example.com';
+
+  let dbCalled = false;
+  const originalFindUnique = prisma.user.findUnique;
+  prisma.user.findUnique = async () => {
+    dbCalled = true;
+    return null;
+  };
+
+  try {
+    for (const badPort of ['not-a-port', '0', '-1', '70000', '587.5']) {
+      process.env.SMTP_PORT = badPort;
+      assert.equal(emailService.isEmailConfigured(), false);
+
+      const res = createMockRes();
+      await authController.forgotPassword(
+        { body: { email: 'student@example.com' } },
+        res,
+        (err) => {
+          throw err;
+        }
+      );
+
+      assert.equal(res.statusCode, 503);
+      assert.equal(res.payload.success, false);
+      assert.equal(dbCalled, false);
+    }
+  } finally {
+    prisma.user.findUnique = originalFindUnique;
+    Object.entries(prevEnv).forEach(([k, v]) => {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    });
+  }
+});
+
+test('forgotPassword returns queued-for-delivery message for both existing and non-existing users', async () => {
+  const prevJwt = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = 'test-jwt-secret';
+
+  const originalFindUnique = prisma.user.findUnique;
+  emailService.setTransporter({
+    sendMail: async () => ({ messageId: 'queued-msg-1', accepted: ['student@example.com'], rejected: [] }),
+  });
+  emailQueueModule.setEmailQueue({
+    add: async () => ({ id: 'queued-job-1' }),
+  });
+
+  try {
+    prisma.user.findUnique = async () => null;
+    const missingRes = createMockRes();
+    await authController.forgotPassword(
+      { body: { email: 'missing@example.com' } },
+      missingRes,
+      (err) => {
+        throw err;
+      }
+    );
+
+    prisma.user.findUnique = async () => ({
+      id: 'user-queue-msg',
+      email: 'student@example.com',
+      password: '$2a$10$hashedpasswordvalue',
+    });
+    const existingRes = createMockRes();
+    await authController.forgotPassword(
+      { body: { email: 'student@example.com' } },
+      existingRes,
+      (err) => {
+        throw err;
+      }
+    );
+
+    assert.equal(missingRes.statusCode, 200);
+    assert.equal(existingRes.statusCode, 200);
+    assert.equal(missingRes.payload.message, existingRes.payload.message);
+    assert.match(existingRes.payload.message, /queued for delivery/i);
+  } finally {
+    prisma.user.findUnique = originalFindUnique;
+    emailQueueModule.resetEmailQueue();
+    await emailQueueModule.closeEmailQueue();
+    emailService.resetTransporter();
+    if (prevJwt === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = prevJwt;
+  }
+});
+
+const getFreePort = () =>
+  new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address();
+      srv.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+
+const waitForPort = (port, host = '127.0.0.1', timeoutMs = 5000) =>
+  new Promise((resolve, reject) => {
+    const deadline = Date.now() + timeoutMs;
+    const attempt = () => {
+      const socket = net.createConnection({ port, host });
+      socket.once('connect', () => {
+        socket.end();
+        resolve();
+      });
+      socket.once('error', () => {
+        socket.destroy();
+        if (Date.now() >= deadline) {
+          reject(new Error(`Timed out waiting for ${host}:${port}`));
+        } else {
+          setTimeout(attempt, 50);
+        }
+      });
+    };
+    attempt();
+  });
+
+const startEphemeralRedis = async (port) => {
+  const { spawn } = require('child_process');
+  const proc = spawn('redis-server', [
+    '--port',
+    String(port),
+    '--bind',
+    '127.0.0.1',
+    '--save',
+    '',
+    '--appendonly',
+    'no',
+    '--loglevel',
+    'warning',
+  ]);
+
+  let exitedEarly = false;
+  proc.once('exit', () => {
+    exitedEarly = true;
+  });
+
+  await waitForPort(port, '127.0.0.1', 5000);
+  if (exitedEarly) {
+    throw new Error('redis-server exited before becoming ready');
+  }
+
+  return {
+    stop: () =>
+      new Promise((resolve) => {
+        if (proc.exitCode !== null || proc.killed) {
+          resolve();
+          return;
+        }
+        proc.once('exit', () => resolve());
+        proc.kill('SIGTERM');
+      }),
+  };
+};
+
+const waitForCondition = async (fn, timeoutMs = 5000, intervalMs = 50) => {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await fn()) return true;
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+  throw new Error('Timed out waiting for condition');
+};
+
+test('BullMQ + Redis integration: enqueueing, worker processing, delivery failure, and retry', async () => {
+  const port = await getFreePort();
+  const redis = await startEphemeralRedis(port);
+
+  const prevEnv = {
+    REDIS_URL: process.env.REDIS_URL,
+    REDIS_HOST: process.env.REDIS_HOST,
+    REDIS_PORT: process.env.REDIS_PORT,
+    REDIS_PASSWORD: process.env.REDIS_PASSWORD,
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_PORT: process.env.SMTP_PORT,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+  };
+
+  delete process.env.REDIS_URL;
+  delete process.env.REDIS_PASSWORD;
+  process.env.REDIS_HOST = '127.0.0.1';
+  process.env.REDIS_PORT = String(port);
+  process.env.SMTP_HOST = 'smtp.example.com';
+  process.env.SMTP_PORT = '587';
+  process.env.EMAIL_FROM = 'noreply@example.com';
+
+  let sendAttempts = 0;
+  let deliveredPayload = null;
+  emailService.setTransporter({
+    sendMail: async (mail) => {
+      sendAttempts += 1;
+      if (sendAttempts === 1) {
+        const err = new Error('Transient SMTP timeout');
+        err.code = 'ETIMEDOUT';
+        throw err;
+      }
+      deliveredPayload = mail;
+      return {
+        messageId: 'bullmq-retry-ok',
+        accepted: [mail.to],
+        rejected: [],
+      };
+    },
+  });
+
+  try {
+    const worker = await emailWorkerModule.startEmailWorker();
+    assert.ok(worker, 'Expected BullMQ email worker to start against Redis');
+
+    const job = await emailQueueModule.addEmailJob(
+      {
+        type: 'password-reset',
+        to: 'retry-user@example.com',
+        subject: 'Password Reset Request - LMS',
+        text: 'Reset token body',
+      },
+      {
+        attempts: 2,
+        backoff: { type: 'fixed', delay: 50 },
+      }
+    );
+
+    assert.ok(job.id);
+    assert.notEqual(job.direct, true);
+
+    await waitForCondition(() => deliveredPayload !== null, 5000, 50);
+    assert.equal(sendAttempts, 2);
+    assert.equal(deliveredPayload.to, 'retry-user@example.com');
+  } finally {
+    await emailWorkerModule.closeEmailWorker();
+    await emailQueueModule.closeEmailQueue();
+    emailService.resetTransporter();
+    await redis.stop();
+    Object.entries(prevEnv).forEach(([k, v]) => {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    });
+  }
+});
+
+test('BullMQ + Redis integration: email worker recovers automatically when Redis becomes available', async () => {
+  const port = await getFreePort();
+  let redis = null;
+
+  const prevEnv = {
+    REDIS_URL: process.env.REDIS_URL,
+    REDIS_HOST: process.env.REDIS_HOST,
+    REDIS_PORT: process.env.REDIS_PORT,
+    REDIS_PASSWORD: process.env.REDIS_PASSWORD,
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_PORT: process.env.SMTP_PORT,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+  };
+
+  delete process.env.REDIS_URL;
+  delete process.env.REDIS_PASSWORD;
+  process.env.REDIS_HOST = '127.0.0.1';
+  process.env.REDIS_PORT = String(port);
+  process.env.SMTP_HOST = 'smtp.example.com';
+  process.env.SMTP_PORT = '587';
+  process.env.EMAIL_FROM = 'noreply@example.com';
+
+  let deliveredTo = null;
+  emailService.setTransporter({
+    sendMail: async (mail) => {
+      deliveredTo = mail.to;
+      return { messageId: 'recovered-msg-1', accepted: [mail.to], rejected: [] };
+    },
+  });
+
+  try {
+    // Redis is initially down: startEmailWorker returns null and schedules recovery
+    const initialWorker = await emailWorkerModule.startEmailWorker({ retryIntervalMs: 150 });
+    assert.equal(initialWorker, null);
+    assert.equal(emailWorkerModule.getEmailWorker(), null);
+
+    // Start Redis and wait for automatic worker recovery
+    redis = await startEphemeralRedis(port);
+    await waitForCondition(() => emailWorkerModule.getEmailWorker() !== null, 5000, 50);
+
+    // Enqueue a job and verify the recovered worker processes it
+    const job = await emailQueueModule.addEmailJob({
+      type: 'password-reset',
+      to: 'recovered-user@example.com',
+      subject: 'Password Reset Request - LMS',
+      text: 'Reset token body',
+    });
+    assert.notEqual(job.direct, true);
+
+    await waitForCondition(() => deliveredTo === 'recovered-user@example.com', 5000, 50);
+    assert.equal(deliveredTo, 'recovered-user@example.com');
+  } finally {
+    await emailWorkerModule.closeEmailWorker();
+    await emailQueueModule.closeEmailQueue();
+    emailService.resetTransporter();
+    if (redis) {
+      await redis.stop();
+    }
+    Object.entries(prevEnv).forEach(([k, v]) => {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    });
+  }
+});

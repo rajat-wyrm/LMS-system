@@ -277,7 +277,10 @@ exports.forgotPassword = async (req, res, next) => {
     const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (!user) {
       // Return 200 even if user not found to prevent email enumeration
-      return res.status(200).json({ success: true, message: 'If that email is registered, a reset link has been sent.' });
+      return res.status(200).json({
+        success: true,
+        message: 'If that email is registered, a password reset email has been queued for delivery.',
+      });
     }
 
     if (!process.env.JWT_SECRET) {
@@ -327,7 +330,7 @@ exports.forgotPassword = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: 'If that email is registered, a reset link has been sent.',
+      message: 'If that email is registered, a password reset email has been queued for delivery.',
     });
   } catch (error) {
     next(error);
