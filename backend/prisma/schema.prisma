@@ -18,16 +18,17 @@ model User {
   avatar    String?
   bio       String?
 
-  courses                   Course[]       @relation("InstructorCourses")
+  courses                   Course[]           @relation("InstructorCourses")
   enrollments               Enrollment[]
-  reviews                   Review[]       @relation("UserReviews")
-  reviewReports             ReviewReport[] @relation("ReviewReporter")
-  instructorReviewResponses Review[]       @relation("InstructorReviewResponses")
-  reviewModeratedBy         Review[]       @relation("ReviewModeratedBy")
+  reviews                   Review[]           @relation("UserReviews")
+  reviewReports             ReviewReport[]     @relation("ReviewReporter")
+  instructorReviewResponses Review[]           @relation("InstructorReviewResponses")
+  reviewModeratedBy         Review[]           @relation("ReviewModeratedBy")
   auditLogs                 AuditLog[]
+  adminSettingsUpdated      AdminSetting[]
   learningActivities        LearningActivity[]
-  wishlistedCourses Course[] @relation("UserWishlist")
-  notifications Notification[]
+  wishlistedCourses         Course[]           @relation("UserWishlist")
+  notifications             Notification[]
 }
 
 model Course {
@@ -62,7 +63,7 @@ model Course {
   learningPaths LearningPath[]   @relation("LearningPathCourses")
   reviews       Review[]
   activities    CourseActivity[]
-  wishlistedBy User[] @relation("UserWishlist")
+  wishlistedBy  User[]           @relation("UserWishlist")
 }
 
 model Category {
@@ -128,7 +129,6 @@ model Review {
   rating  Int
   comment String?
 
-  // Moderation
   status         ReviewStatus @default(pending)
   moderationNote String?
   moderatedById  String?
@@ -140,12 +140,10 @@ model Review {
   user   User   @relation("UserReviews", fields: [userId], references: [id], onDelete: Cascade)
   course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
-  // Admin who moderated this review
   moderatedBy User? @relation("ReviewModeratedBy", fields: [moderatedById], references: [id], onDelete: SetNull)
 
   reports ReviewReport[]
 
-  // Instructor response
   instructorResponse    String?
   instructorResponderId String?
   instructorResponder   User?   @relation("InstructorReviewResponses", fields: [instructorResponderId], references: [id], onDelete: SetNull)
@@ -163,18 +161,14 @@ model Review {
 }
 
 model ReviewReport {
-  id String @id @default(cuid())
-
+  id         String             @id @default(cuid())
   reviewId   String
   reporterId String
-
-  reason  String
-  details String?
-
-  status ReviewReportStatus @default(pending)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  reason     String
+  details    String?
+  status     ReviewReportStatus @default(pending)
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
 
   review   Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
   reporter User   @relation("ReviewReporter", fields: [reporterId], references: [id], onDelete: Cascade)
@@ -213,10 +207,10 @@ model AuditLog {
 }
 
 model LearningActivity {
-  id            String       @id @default(cuid())
-  userId        String
-  activityDate  DateTime     @db.Date
-  createdAt     DateTime     @default(now())
+  id           String   @id @default(cuid())
+  userId       String
+  activityDate DateTime @db.Date
+  createdAt    DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -224,44 +218,6 @@ model LearningActivity {
   @@index([userId, activityDate])
 }
 
-enum Role {
-  user
-  instructor
-  admin
-}
-
-enum UserStatus {
-  pending
-  approved
-  rejected
-  suspended
-}
-
-enum EnrollmentStatus {
-  active
-  completed
-  dropped
-}
-
-enum ReviewStatus {
-  pending
-  approved
-  rejected
-  removed
-}
-
-enum ReviewReportStatus {
-  pending
-  reviewed
-  dismissed
-  resolved
-}
-
-enum CourseStatus {
-  pending
-  approved
-  rejected
-}
 model Notification {
   id          String               @id @default(cuid())
   userId      String?
@@ -281,6 +237,59 @@ model Notification {
   @@index([createdAt])
 }
 
+model AdminSetting {
+  id          String   @id @default("global")
+  settings    Json     @db.JsonB
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+  @@index([updatedAt])
+}
+
+enum Role {
+  user
+  instructor
+  admin
+}
+
+enum UserStatus {
+  pending
+  approved
+  rejected
+  suspended
+}
+
+enum CourseStatus {
+  pending
+  approved
+  rejected
+}
+
+enum EnrollmentStatus {
+  active
+  completed
+  dropped
+  cancelled
+}
+
+enum ReviewStatus {
+  pending
+  approved
+  rejected
+  removed
+}
+
+enum ReviewReportStatus {
+  pending
+  reviewed
+  dismissed
+  resolved
+}
+
 enum NotificationCategory {
   COURSE
   ASSIGNMENT
@@ -289,22 +298,4 @@ enum NotificationCategory {
   SYSTEM
   PAYMENT
   MESSAGE
-}
-
-enum EnrollmentStatus {
-  active
-  completed
-  dropped
-}
-
-enum ReviewStatus {
-  pending
-  approved
-  rejected
-}
-
-enum ReviewReportStatus {
-  pending
-  reviewed
-  dismissed
 }

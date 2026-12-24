@@ -293,7 +293,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
 
   const set = (key) => (e) => setForm(prev => ({ ...prev, [key]: e.target.value }));
 
-  const filteredTeachers = teachers.filter(t => 
+  const filteredTeachers = teachers.filter(t =>
     t.name.toLowerCase().includes(searchTeacherQuery.toLowerCase())
   );
 
@@ -348,12 +348,12 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
 
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto px-8 py-7 space-y-7 custom-scrollbar">
-              
+
               {/* ── SECTION: MEDIA UPLOAD & PROGRESS INDICATOR (ISSUE #105 FIX) ── */}
               <div>
                 <label className={labelCls}>Course Media / Attachment (Image, Video, PDF)</label>
                 <div className="relative w-full rounded-2xl border-2 border-dashed border-purple-500/30 hover:border-purple-500/60 bg-purple-500/5 p-4 flex flex-col items-center justify-center text-gray-400 transition-all">
-                  
+
                   {/* Uploading Progress State */}
                   {isUploading ? (
                     <div className="w-full py-4 px-2 flex flex-col items-center">
@@ -363,8 +363,8 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
                       </div>
                       {/* Progress Bar */}
                       <div className="w-full bg-white/10 rounded-full h-2.5 overflow-hidden">
-                        <div 
-                          className="bg-gradient-to-r from-purple-500 to-blue-500 h-2.5 rounded-full transition-all duration-200" 
+                                                <div
+                          className="bg-gradient-to-r from-purple-500 to-blue-500 h-2.5 rounded-full transition-all duration-200"
                           style={{ width: `${uploadProgress}%` }}
                         />
                       </div>
@@ -374,12 +374,17 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
                       <span className="text-sm">Click or drag a file to upload</span>
                     </div>
                   )}
-                  <input type="file" accept="image/*" onChange={handleFileUpload} className="absolute inset-0 opacity-0 cursor-pointer" />
+                  <input
+                    type="file"
+                    accept="image/*,video/*,application/pdf"
+                    onChange={handleFileUpload}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                  />
                 </div>
               </div>
 
                 {/* ── SECTION 2: BASIC INFORMATION ── */}
-                <motion.div 
+                <motion.div
                   variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}
                   className="space-y-5"
                 >
@@ -447,7 +452,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
                 </motion.div>
 
                 {/* ── SECTION 3: COURSE DETAILS ── */}
-                <motion.div 
+                <motion.div
                   variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}
                   className="space-y-5"
                 >
@@ -524,7 +529,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
                 </motion.div>
 
                 {/* ── SECTION 4: TEACHER ASSIGNMENT ── */}
-                <motion.div 
+                <motion.div
                   variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}
                   className="space-y-4"
                 >
@@ -594,6 +599,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
                         )}
                       </AnimatePresence>
                     </div>
+
                 </div>
               </motion.div>
 

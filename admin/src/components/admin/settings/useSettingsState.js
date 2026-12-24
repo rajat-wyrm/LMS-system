@@ -1,36 +1,27 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  ACCENT_PRESETS,
-  ACCENT_STORAGE_KEY,
-  DEFAULT_SETTINGS,
-  SETTINGS_STORAGE_KEY,
-} from './constants';
 
-function loadSettings() {
-  if (typeof window === 'undefined') return { ...DEFAULT_SETTINGS };
-  try {
-    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS };
-    const parsed = JSON.parse(raw);
-    return {
-      profile: { ...DEFAULT_SETTINGS.profile, ...parsed.profile },
-      quickPrefs: { ...DEFAULT_SETTINGS.quickPrefs, ...parsed.quickPrefs },
-      notifPrefs: { ...DEFAULT_SETTINGS.notifPrefs, ...parsed.notifPrefs },
-      platform: { ...DEFAULT_SETTINGS.platform, ...parsed.platform },
-      billing: { ...DEFAULT_SETTINGS.billing, ...parsed.billing },
-      security: { ...DEFAULT_SETTINGS.security, ...parsed.security },
-      appearancePrefs: { ...DEFAULT_SETTINGS.appearancePrefs, ...parsed.appearancePrefs },
-    };
-  } catch {
-    return { ...DEFAULT_SETTINGS };
-  }
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ACCENT_PRESETS, DEFAULT_SETTINGS } from './constants';
+import { apiRequest } from '../../../utils/api';
+
+function mergeSettings(parsed) {
+  return {
+    profile: { ...DEFAULT_SETTINGS.profile, ...parsed?.profile },
+    quickPrefs: { ...DEFAULT_SETTINGS.quickPrefs, ...parsed?.quickPrefs },
+    notifPrefs: { ...DEFAULT_SETTINGS.notifPrefs, ...parsed?.notifPrefs },
+    platform: { ...DEFAULT_SETTINGS.platform, ...parsed?.platform },
+    billing: { ...DEFAULT_SETTINGS.billing, ...parsed?.billing },
+    security: { ...DEFAULT_SETTINGS.security, ...parsed?.security },
+    appearancePrefs: {
+      ...DEFAULT_SETTINGS.appearancePrefs,
+      ...parsed?.appearancePrefs,
+    },
+  };
 }
 
-function loadAccent() {
-  if (typeof window === 'undefined') return ACCENT_PRESETS[0].value;
-  const stored = localStorage.getItem(ACCENT_STORAGE_KEY);
-  const preset = ACCENT_PRESETS.find((p) => p.id === stored || p.value === stored);
-  return preset?.value ?? ACCENT_PRESETS[0].value;
+function getAccent(settings) {
+  const id = settings?.quickPrefs?.accentId;
+  return ACCENT_PRESETS.find((p) => p.id === id)?.value
+    ?? ACCENT_PRESETS[0].value;
 }
 
 export function applyAccentCss(value) {
@@ -39,9 +30,45 @@ export function applyAccentCss(value) {
 }
 
 export function useSettingsState() {
-  const [settings, setSettings] = useState(loadSettings);
-  const [accent, setAccentState] = useState(loadAccent);
+  const [settings, setSettings] = useState(() => mergeSettings(DEFAULT_SETTINGS));
+  const [accent, setAccentState] = useState(() => getAccent(DEFAULT_SETTINGS));
   const [dirty, setDirty] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  const savedSettingsRef = useRef(mergeSettings(DEFAULT_SETTINGS));
+
+  useEffect(() => {
+    let active = true;
+
+    const loadFromServer = async () => {
+      try {
+        setLoading(true);
+        setLoadError('');
+
+        const response = await apiRequest('/v1/admin/settings');
+        const loaded = mergeSettings(response.settings || DEFAULT_SETTINGS);
+
+        if (!active) return;
+
+        savedSettingsRef.current = loaded;
+        setSettings(loaded);
+        setAccentState(getAccent(loaded));
+        setDirty(false);
+      } catch (error) {
+        if (!active) return;
+        setLoadError(error.message || 'Unable to load admin settings');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    loadFromServer();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     applyAccentCss(accent);
@@ -62,7 +89,10 @@ export function useSettingsState() {
   }, [markDirty]);
 
   const updateQuickPrefs = useCallback((patch) => {
-    setSettings((s) => ({ ...s, quickPrefs: { ...s.quickPrefs, ...patch } }));
+    setSettings((s) => ({
+      ...s,
+      quickPrefs: { ...s.quickPrefs, ...patch },
+    }));
     markDirty();
   }, [markDirty]);
 
@@ -75,49 +105,65 @@ export function useSettingsState() {
   }, [markDirty]);
 
   const updatePlatform = useCallback((patch) => {
-    setSettings((s) => ({ ...s, platform: { ...s.platform, ...patch } }));
+    setSettings((s) => ({
+      ...s,
+      platform: { ...s.platform, ...patch },
+    }));
     markDirty();
   }, [markDirty]);
 
   const updateBilling = useCallback((patch) => {
-    setSettings((s) => ({ ...s, billing: { ...s.billing, ...patch } }));
+    setSettings((s) => ({
+      ...s,
+      billing: { ...s.billing, ...patch },
+    }));
     markDirty();
   }, [markDirty]);
 
   const updateSecurity = useCallback((patch) => {
-    setSettings((s) => ({ ...s, security: { ...s.security, ...patch } }));
+    setSettings((s) => ({
+      ...s,
+      security: { ...s.security, ...patch },
+    }));
     markDirty();
   }, [markDirty]);
 
   const updateAppearancePrefs = useCallback((patch) => {
-    setSettings((s) => ({ ...s, appearancePrefs: { ...s.appearancePrefs, ...patch } }));
+    setSettings((s) => ({
+      ...s,
+      appearancePrefs: { ...s.appearancePrefs, ...patch },
+    }));
     markDirty();
   }, [markDirty]);
 
   const setAccent = useCallback((value, presetId) => {
+    const id =
+      presetId ??
+      ACCENT_PRESETS.find((p) => p.value === value)?.id ??
+      'custom';
+
     setAccentState(value);
-    const id = presetId ?? ACCENT_PRESETS.find((p) => p.value === value)?.id ?? 'custom';
-    localStorage.setItem(ACCENT_STORAGE_KEY, id);
+    setSettings((s) => ({
+      ...s,
+      quickPrefs: { ...s.quickPrefs, accentId: id },
+    }));
     applyAccentCss(value);
     markDirty();
   }, [markDirty]);
 
-  const saveAll = useCallback(() => {
-    const { profile, quickPrefs, notifPrefs, platform, billing, security, appearancePrefs } =
-      settings;
-    localStorage.setItem(
-      SETTINGS_STORAGE_KEY,
-      JSON.stringify({
-        profile,
-        quickPrefs,
-        notifPrefs,
-        platform,
-        billing,
-        security,
-        appearancePrefs,
-      }),
-    );
+  const saveAll = useCallback(async () => {
+    const response = await apiRequest('/v1/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ settings }),
+    });
+
+    const saved = mergeSettings(response.settings || settings);
+
+    savedSettingsRef.current = saved;
+    setSettings(saved);
+    setAccentState(getAccent(saved));
     setDirty(false);
+
     return true;
   }, [settings]);
 
@@ -127,7 +173,12 @@ export function useSettingsState() {
       accent,
       ...settings,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+
+    const blob = new Blob(
+      [JSON.stringify(payload, null, 2)],
+      { type: 'application/json' }
+    );
+
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -137,8 +188,9 @@ export function useSettingsState() {
   }, [settings, accent]);
 
   const resetDirty = useCallback(() => {
-    setSettings(loadSettings());
-    setAccentState(loadAccent());
+    const saved = mergeSettings(savedSettingsRef.current);
+    setSettings(saved);
+    setAccentState(getAccent(saved));
     setDirty(false);
   }, []);
 
@@ -146,6 +198,8 @@ export function useSettingsState() {
     settings,
     accent,
     dirty,
+    loading,
+    loadError,
     markDirty,
     updateProfile,
     updateQuickPrefs,
