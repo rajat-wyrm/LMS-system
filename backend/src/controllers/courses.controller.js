@@ -951,7 +951,113 @@ exports.completeLesson = async (req, res, next) => {
   }
 };
 
+
 // @desc    Get course activity timeline
 // @route   GET /api/courses/:id/timeline
-// @access  Private
+// @access  Private (Instructor - own courses, Admin - all courses)
+exports.getCourseTimeline = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const isAdmin = req.user.role.toLowerCase() === "admin";
 
+    // Verify course exists and instructor owns it.
+    const course = await prisma.course.findFirst({
+      where: {
+        id,
+        isDeleted: false,
+        ...(isAdmin ? {} : { instructorId: req.user.id }),
+      },
+      select: { id: true },
+    });
+
+    if (!course) {
+      return res.status(404).json({
+        success: false,
+        error: "Course not found or you are not authorized to access it.",
+      });
+    }
+
+    const activities = await prisma.courseActivity.findMany({
+      where: { courseId: id },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: activities,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get course analytics
+// @route   GET /api/courses/instructor/course-analytics
+// @access  Private (Instructor - own courses, Admin - all courses)
+exports.getInstructorCourseAnalytics = async (req, res, next) => {
+  try {
+    const isAdmin = req.user.role.toLowerCase() === "admin";
+
+    const courses = await prisma.course.findMany({
+      where: {
+        isDeleted: false,
+        ...(isAdmin ? {} : { instructorId: req.user.id }),
+      },
+      include: {
+        enrollments: {
+          select: {
+            progress: true,
+          },
+        },
+        reviews: {
+          select: {
+            rating: true,
+          },
+        },
+      },
+    });
+
+    const analytics = courses.map((course) => {
+      const enrollments = course.enrollments;
+      const reviews = course.reviews;
+
+      const completionRate =
+        enrollments.length > 0
+          ? Math.round(
+              enrollments.reduce(
+                (sum, enrollment) => sum + enrollment.progress,
+                0
+              ) / enrollments.length
+            )
+          : 0;
+
+      const averageRating =
+        reviews.length > 0
+          ? Number(
+              (
+                reviews.reduce(
+                  (sum, review) => sum + review.rating,
+                  0
+                ) / reviews.length
+              ).toFixed(1)
+            )
+          : 0;
+
+      return {
+        courseId: course.id,
+        courseTitle: course.title,
+        enrollments: enrollments.length,
+        completionRate,
+        averageRating,
+        revenue: enrollments.length * course.price,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: analytics,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
