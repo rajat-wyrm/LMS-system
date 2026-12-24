@@ -3,6 +3,8 @@ const express = require("express");
 
 const router = express.Router();
 
+const { protect, authorize } = require("../../middlewares/auth.middleware");
+
 const {
   createReview,
   getCourseReviews,
@@ -54,10 +56,10 @@ router.delete("/:reviewId", deleteReview);
 // ============================================================
 
 // Add/update instructor response
-router.post("/:reviewId/response", respondToReview);
+router.post("/:reviewId/response", protect, authorize("instructor", "admin"), respondToReview);
 
 // Delete instructor response
-router.delete("/:reviewId/response", deleteReviewResponse);
+router.delete("/:reviewId/response", protect, authorize("instructor", "admin"), deleteReviewResponse);
 
 // ============================================================
 // Report Review
