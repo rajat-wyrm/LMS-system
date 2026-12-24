@@ -11,16 +11,7 @@ const logger = require("./utils/logger");
  const redactUrl = require("./utils/redactUrl");
 const httpLogOptions = {
   logger,
-  serializers: {
-    req(req) {
-      req.url = redactUrl(req.url);
-      req.params = undefined;
-      if (req.headers?.referer) {
-        req.headers = { ...req.headers, referer: redactUrl(req.headers.referer) };
-      }
-      return req;
-    },
-  },
+  serializers: { req: redactUrl.redactRequest },
 };
 const { errorHandler } = require("./middlewares/error.middleware");
 const redisClient = require("./services/redis.service");
