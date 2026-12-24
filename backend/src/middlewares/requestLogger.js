@@ -1,4 +1,5 @@
 const logger = require('../utils/logger');
+const redactUrl = require('../utils/redactUrl');
 
 /**
  * Middleware to capture and log structured information for all incoming requests.
@@ -14,17 +15,19 @@ const requestLogger = (req, res, next) => {
     // Extract user ID safely, falling back to 'Anonymous'
     const userId = req.user ? (req.user.id || req.user.userId || 'Anonymous') : 'Anonymous';
 
+    const url = redactUrl(req.originalUrl || req.url);
+
     // Construct structured log object (never include headers, body, or tokens here to prevent leaks)
     const logInfo = {
       timestamp: new Date().toISOString(),
       method: req.method,
-      endpoint: req.originalUrl || req.url,
+      endpoint: url,
       userId,
       statusCode: res.statusCode,
       responseTime
     };
 
-    logger.info(logInfo, `Request: ${req.method} ${req.originalUrl || req.url} - ${res.statusCode} (${responseTime})`);
+    logger.info(logInfo, `Request: ${req.method} ${url} - ${res.statusCode} (${responseTime})`);
   });
 
   next();
