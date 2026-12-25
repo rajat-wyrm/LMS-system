@@ -1,41 +1,28 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const request = require('supertest');
+
+process.env.LOG_LEVEL = 'silent';
 const { prisma } = require('../src/config/db');
+const app = require('../src/app');
 const authController = require('../src/controllers/auth.controller');
 
-test('login falls back to seeded demo credentials when Prisma cannot connect', async () => {
+test('login returns 503 without issuing a demo admin token when the database is offline', async (t) => {
   const originalFindUnique = prisma.user.findUnique;
+  t.after(() => { prisma.user.findUnique = originalFindUnique; });
   prisma.user.findUnique = async () => {
-    const error = new Error('connect ECONNREFUSED');
-    error.code = 'ECONNREFUSED';
-    throw error;
+    throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
   };
 
-  const response = {
-    statusCode: 200,
-    status(code) {
-      this.statusCode = code;
-      return this;
-    },
-    json(payload) {
-      this.payload = payload;
-    },
-  };
+  const response = await request(app)
+    .post('/api/auth/login')
+    .send({ email: 'admin.amit@lms.com', password: 'password123' })
+    .expect(503);
 
-  await authController.login(
-    { body: { email: 'admin.amit@lms.com', password: 'password123' } },
-    response,
-    (err) => {
-      throw err;
-    }
-  );
-
-  assert.equal(response.statusCode, 200);
-  assert.equal(response.payload.success, true);
-  assert.equal(response.payload.user.email, 'admin.amit@lms.com');
-  assert.equal(response.payload.user.role, 'admin');
-
-  prisma.user.findUnique = originalFindUnique;
+  assert.equal(response.body.success, false);
+  assert.equal(response.body.errorCode, 'DATABASE_UNAVAILABLE');
+  assert.equal(response.body.token, undefined);
+  assert.doesNotMatch(response.body.message, /ECONNREFUSED/);
 });
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { prisma } = require('../config/db');
+const { prisma, isDatabaseUnavailable } = require('../config/db');
+const AppError = require('../utils/AppError');
 const { generateToken } = require('../utils/jwt.util');
 const { addEmailJob } = require('../queues/email.queue');
 
@@ -100,16 +101,6 @@ exports.login = async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'Please provide an email and password' });
     }
 
-    // const normalizedEmail = email.toLowerCase();
-    // const demoUser = getDemoUser(normalizedEmail);
-
-    // if (demoUser) {
-    //   if (password !== demoUser.password) {
-    //     return res.status(401).json({ success: false, error: 'Invalid credentials' });
-    //   }
-    //   return res.status(200).json(buildAuthResponse(demoUser));
-    // }
-
     const normalizedEmail = email.toLowerCase();
 
     const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
@@ -136,6 +127,9 @@ exports.login = async (req, res, next) => {
 
     return res.status(200).json(buildAuthResponse(user));
   } catch (error) {
+    if (isDatabaseUnavailable(error)) {
+      return next(new AppError('Login is temporarily unavailable. Please try again later.', 503, 'DATABASE_UNAVAILABLE'));
+    }
     next(error);
   }
 };

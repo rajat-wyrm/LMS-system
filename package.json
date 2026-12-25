@@ -2,6 +2,7 @@
   "name": "lms-root",
   "version": "1.0.0",
   "scripts": {
+    "test": "npm --prefix backend test",
     "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\" \"npm run dev:admin\"",
     "dev:backend": "cd backend && npm run dev",
     "dev:frontend": "cd course-compass-main && npm run dev",

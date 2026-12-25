@@ -69,14 +69,15 @@ async function runServer({ port = Number(process.env.PORT) || 5000, runtime = pr
 
     const app = require('./src/app');
     const { initSocket, closeSocket } = require('./src/socket.service');
-    const { initScheduledCoursePublisher } = require('./src/jobs/coursePublisher');
+    const { initScheduledCoursePublisher, stopScheduledCoursePublisher } = require('./src/jobs/coursePublisher');
 
     const server = http.createServer(app);
     cleanup.push(['HTTP server', () => closeHttpServer(server)]);
-    // initSocket may fail after attaching the Socket.IO instance.
+    // Register each stop function first so partial initialization also rolls back.
     cleanup.push(['Socket.IO', closeSocket]);
     initSocket(server);
-    cleanup.push(['Scheduled course publisher', initScheduledCoursePublisher()]);
+    cleanup.push(['Scheduled course publisher', stopScheduledCoursePublisher]);
+    initScheduledCoursePublisher();
 
     server.listen(port, local ? '127.0.0.1' : undefined);
     await once(server, 'listening');

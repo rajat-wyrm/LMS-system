@@ -153,6 +153,7 @@ test("createCourse - duplicate title validation", async (t) => {
       const originalCreate = prisma.course.create;
       const originalCategoryFindUnique = prisma.category.findUnique;
       const originalCourseActivityCreate = prisma.courseActivity.create;
+      const originalAuditCreate = prisma.auditLog.create;
 
       prisma.course.findFirst = async () => null;
 
@@ -170,6 +171,7 @@ test("createCourse - duplicate title validation", async (t) => {
       });
 
       prisma.courseActivity.create = async () => ({});
+      prisma.auditLog.create = async () => ({});
 
       const req = {
         user: {
@@ -223,6 +225,7 @@ test("createCourse - duplicate title validation", async (t) => {
         prisma.course.create = originalCreate;
         prisma.category.findUnique = originalCategoryFindUnique;
         prisma.courseActivity.create = originalCourseActivityCreate;
+        prisma.auditLog.create = originalAuditCreate;
       }
     },
   );

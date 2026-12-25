@@ -6,10 +6,11 @@
     "prisma:generate": "prisma generate",
     "postinstall": "prisma generate",
     "start": "node server.js",
-    "dev": "node server.js",
-    "dev:watch": "nodemon server.js",
+    "dev": "node server.js --dev",
+    "dev:watch": "nodemon server.js --dev",
     "pdf:phase2": "node gen_pdf.js",
-    "test": "node --test test/validation.test.js test/courses.controller.test.js test/lessonProgress.test.js test/notification.test.js"
+    "test": "node --test test/*.test.js",
+    "test:lifecycle": "node --test test/server.test.js"
   },
   "keywords": [],
   "author": "",
@@ -45,10 +46,13 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.4.1",
     "autocannon": "^8.0.0",
     "md-to-pdf": "^5.2.5",
     "nodemon": "^3.1.14",
+    "pglite-prisma-adapter": "0.7.2",
     "prisma": "^7.8.0",
+    "proper-lockfile": "4.1.2",
     "supertest": "^7.2.2"
   }
 }

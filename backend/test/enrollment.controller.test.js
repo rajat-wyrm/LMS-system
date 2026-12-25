@@ -60,6 +60,7 @@ test('syncProgress returns 404 when enrollment is not found', async () => {
 test('syncProgress merges completed lessons, resolves newer lastWatchedAt, and merges playback positions', async () => {
   let updatedData = null;
   let updatedProgressData = null;
+  let recordedActivity;
 
   const enrollmentInDb = {
     id: 'e1',
@@ -76,6 +77,9 @@ test('syncProgress merges completed lessons, resolves newer lastWatchedAt, and m
   };
 
   const prisma = {
+    learningActivity: {
+      upsert: async ({ create }) => { recordedActivity = create; },
+    },
     enrollment: {
       findUnique: async () => enrollmentInDb,
       update: async ({ data }) => {
@@ -161,6 +165,8 @@ test('syncProgress merges completed lessons, resolves newer lastWatchedAt, and m
   assert.ok(updatedProgressData);
   assert.equal(updatedProgressData.progress, 67);
   assert.equal(updatedProgressData.status, 'active');
+  assert.equal(recordedActivity.userId, 'u1');
+  assert.ok(recordedActivity.activityDate instanceof Date);
 
   if (originalDbModule) {
     require.cache[dbModulePath] = originalDbModule;

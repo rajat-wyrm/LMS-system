@@ -82,6 +82,20 @@ const initSocket = (httpServer) => {
   return io;
 };
 
+const closeSocket = async () => {
+  if (!io) return;
+
+  const socketServer = io;
+  io = null;
+  // Socket.IO also closes the attached HTTP server. It may never have
+  // started listening if initialization or the port bind failed.
+  let closeError;
+  await socketServer.close((error) => { closeError = error; });
+  if (closeError && closeError.code !== 'ERR_SERVER_NOT_RUNNING') {
+    throw closeError;
+  }
+};
+
 const getIO = () => {
   if (!io) {
     throw new Error('Socket.IO has not been initialized. Call initSocket(httpServer) first.');
@@ -111,6 +125,7 @@ const emitToAll = (event, payload) => {
 
 module.exports = {
   initSocket,
+  closeSocket,
   getIO,
   emitToUser,
   emitToUsers,
