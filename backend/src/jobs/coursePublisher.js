@@ -1,11 +1,9 @@
 const cron = require('node-cron');
-const { PrismaClient } = require('@prisma/client');
-
-const prisma = new PrismaClient();
+const { prisma } = require('../config/db');
 
 const initScheduledCoursePublisher = () => {
   // Har 1 minute me check karega (* * * * *)
-  cron.schedule('* * * * *', async () => {
+  const task = cron.schedule('* * * * *', async () => {
     try {
       const now = new Date();
 
@@ -28,6 +26,8 @@ const initScheduledCoursePublisher = () => {
       console.error('[Cron Job Error] Scheduled course publishing failed:', error);
     }
   });
+
+  return task;
 };
 
 module.exports = { initScheduledCoursePublisher };

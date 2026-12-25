@@ -1,175 +1,114 @@
-const http = require('http');
+require('./src/config/env');
 
-const registerShutdownHandlers = (lifecycle, logger, processRef = process) => {
-  const handleSignal = async (signal) => {
-    try {
-      await lifecycle.shutdown(signal);
-    } catch (err) {
-      logger.error({ err }, 'Unexpected error during shutdown.');
-      processRef.exitCode = 1;
-    }
-  };
+const http = require('node:http');
+const path = require('node:path');
+const { randomBytes } = require('node:crypto');
+const { once } = require('node:events');
+const logger = require('./src/utils/logger');
+const { connectDB, getPrisma, isDatabaseUnavailable } = require('./src/config/db');
 
-  const onSigint = () => handleSignal('SIGINT');
-  const onSigterm = () => handleSignal('SIGTERM');
-  processRef.on('SIGINT', onSigint);
-  processRef.on('SIGTERM', onSigterm);
-
-  return () => {
-    processRef.removeListener('SIGINT', onSigint);
-    processRef.removeListener('SIGTERM', onSigterm);
-  };
+const closeHttpServer = async (server) => {
+  // Socket.IO normally closes the listener itself.
+  if (!server.listening) return;
+  await new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+    server.closeIdleConnections?.();
+  });
 };
 
-const createServerLifecycle = ({
-  app,
-  connectDB,
-  prisma,
-  initSocket,
-  closeSocket,
-  initScheduledCoursePublisher,
-  redisClient,
-  logger,
-  port = 5000,
-}) => {
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new RangeError('PORT must be an integer between 0 and 65535.');
+const closeRedis = async (redis) => {
+  if (redis.status === 'end') return;
+  try {
+    await redis.quit();
+  } catch (error) {
+    redis.disconnect();
+    throw error;
   }
-
-  let server;
-  let socketInitialized = false;
-  let coursePublisherTask;
-  let startupPromise;
-  let shutdownPromise;
-  let shuttingDown = false;
-
-  const closeHttpServer = () => new Promise((resolve, reject) => {
-    if (!server || !server.listening) {
-      resolve();
-      return;
-    }
-
-    server.close((err) => {
-      if (err && err.code !== 'ERR_SERVER_NOT_RUNNING') reject(err);
-      else resolve();
-    });
-  });
-
-  const start = () => {
-    if (startupPromise) return startupPromise;
-
-    startupPromise = (async () => {
-      await connectDB();
-      if (shuttingDown) return;
-
-      server = http.createServer(app);
-      server.on('error', (err) => {
-        logger.error({ err }, 'HTTP server error.');
-      });
-
-      initSocket(server);
-      socketInitialized = true;
-      coursePublisherTask = initScheduledCoursePublisher();
-
-      await new Promise((resolve, reject) => {
-        const onListening = () => {
-          server.removeListener('error', onListenError);
-          resolve();
-        };
-        const onListenError = (err) => {
-          server.removeListener('listening', onListening);
-          reject(err);
-        };
-
-        server.once('listening', onListening);
-        server.once('error', onListenError);
-        server.listen(port);
-      });
-
-      logger.info(`Server is running on port ${port}`);
-      logger.info('Socket.IO real-time notifications enabled');
-    })();
-
-    return startupPromise;
-  };
-
-  const shutdown = (signal) => {
-    if (shutdownPromise) return shutdownPromise;
-
-    shuttingDown = true;
-    shutdownPromise = (async () => {
-      logger.info(`Received ${signal}, shutting down gracefully...`);
-
-      if (startupPromise) {
-        try {
-          await startupPromise;
-        } catch (err) {
-          logger.error({ err }, 'Startup did not complete before shutdown.');
-        }
-      }
-
-      const errors = [];
-      const attempt = async (label, action) => {
-        try {
-          await action();
-          logger.info(`${label} closed.`);
-        } catch (err) {
-          errors.push(err);
-          logger.error({ err }, `Failed to close ${label.toLowerCase()}.`);
-        }
-      };
-
-      if (coursePublisherTask) {
-        await attempt('Scheduled course publisher', () => coursePublisherTask.stop());
-      }
-      if (socketInitialized) {
-        await attempt('Socket.IO', closeSocket);
-      }
-      await attempt('HTTP server', closeHttpServer);
-      await attempt('Redis', () => redisClient.quit());
-      await attempt('Prisma', () => prisma.$disconnect());
-
-      if (errors.length > 0) process.exitCode = 1;
-    })();
-
-    return shutdownPromise;
-  };
-
-  return { start, shutdown, getServer: () => server };
 };
 
-if (require.main === module) {
-  require('dotenv').config();
-  const app = require('./src/app');
-  const { connectDB, prisma } = require('./src/config/db');
-  const { initSocket, closeSocket } = require('./src/socket.service');
-  const { initScheduledCoursePublisher } = require('./src/jobs/coursePublisher');
-  const logger = require('./src/utils/logger');
-  const redisClient = require('./src/services/redis.service');
-  const port = process.env.PORT ? Number(process.env.PORT) : 5000;
-
-  const lifecycle = createServerLifecycle({
-    app,
-    connectDB,
-    prisma,
-    initSocket,
-    closeSocket,
-    initScheduledCoursePublisher,
-    redisClient,
-    logger,
-    port,
+// Resolve only after startup has settled and every cleanup has been attempted.
+async function runServer({ port = Number(process.env.PORT) || 5000, runtime = process, dev = false } = {}) {
+  const cleanup = [];
+  let exitCode = 0;
+  let shutdownRequested = false;
+  let handleSignal;
+  const shutdown = new Promise((resolve) => {
+    handleSignal = (signal) => {
+      if (shutdownRequested) return;
+      shutdownRequested = true;
+      logger.info(`Received ${signal}, shutting down gracefully...`);
+      resolve();
+    };
   });
 
-  registerShutdownHandlers(lifecycle, logger);
+  // Keep both handlers installed through cleanup, even for repeated signals.
+  runtime.on('SIGINT', handleSignal);
+  runtime.on('SIGTERM', handleSignal);
 
-  lifecycle.start().catch((err) => {
-    logger.error({ err }, 'Server startup failed.');
-    process.exitCode = 1;
-    lifecycle.shutdown('STARTUP_FAILURE').catch((shutdownError) => {
-      logger.error({ err: shutdownError }, 'Unexpected error during startup cleanup.');
-      process.exitCode = 1;
-    });
-  });
+  try {
+    let local;
+    if (dev && process.env.NODE_ENV !== 'production') {
+      process.env.JWT_SECRET ||= randomBytes(32).toString('hex');
+      if (!process.env.DATABASE_URL && !process.env.PGHOST && !process.env.PGDATABASE) {
+        const { openLocalDatabase } = require('./src/config/localDatabase');
+        logger.info('No DATABASE_URL configured. Opening the development database in backend/.local/postgres.');
+        local = await openLocalDatabase(path.join(__dirname, '.local', 'postgres'));
+        cleanup.push(['Development database', local.close]);
+      }
+    }
+
+    // Register cleanup before connecting or loading the app, since either can fail.
+    const prisma = getPrisma(local?.adapter);
+    cleanup.push(['Prisma', () => prisma.$disconnect()]);
+    const redis = require('./src/services/redis.service');
+    cleanup.push(['Redis', () => closeRedis(redis)]);
+
+    if (shutdownRequested) return;
+    await connectDB();
+    if (shutdownRequested) return;
+
+    const app = require('./src/app');
+    const { initSocket, closeSocket } = require('./src/socket.service');
+    const { initScheduledCoursePublisher } = require('./src/jobs/coursePublisher');
+
+    const server = http.createServer(app);
+    cleanup.push(['HTTP server', () => closeHttpServer(server)]);
+    // initSocket may fail after attaching the Socket.IO instance.
+    cleanup.push(['Socket.IO', closeSocket]);
+    initSocket(server);
+    cleanup.push(['Scheduled course publisher', initScheduledCoursePublisher()]);
+
+    server.listen(port, local ? '127.0.0.1' : undefined);
+    await once(server, 'listening');
+    logger.info(`Server is running on port ${server.address().port}`);
+    await shutdown;
+  } catch (error) {
+    exitCode = 1;
+    if (isDatabaseUnavailable(error)) {
+      const hint = dev && process.env.NODE_ENV !== 'production'
+        ? ' To use the local database, unset DATABASE_URL, PGHOST and PGDATABASE.'
+        : '';
+      logger.error({ code: error.code }, `Cannot reach PostgreSQL. Check backend/.env and the database service.${hint}`);
+    } else {
+      logger.error({ err: error }, 'Failed to start backend server.');
+    }
+  } finally {
+    // Stop the publisher and traffic before disconnecting their dependencies.
+    for (const [name, close] of cleanup.reverse()) {
+      try {
+        await close();
+        logger.info(`${name} closed.`);
+      } catch (error) {
+        exitCode = 1;
+        logger.error({ err: error }, `Failed to close ${name}.`);
+      }
+    }
+    runtime.off('SIGINT', handleSignal);
+    runtime.off('SIGTERM', handleSignal);
+    runtime.exitCode = exitCode;
+  }
 }
 
-module.exports = { createServerLifecycle, registerShutdownHandlers };
+if (require.main === module) void runServer({ dev: process.argv.includes('--dev') });
+
+module.exports = { runServer };
