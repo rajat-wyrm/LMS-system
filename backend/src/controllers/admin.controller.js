@@ -804,10 +804,9 @@ exports.getAnalytics = async (req, res, next) => {
       totalEnrollments > 0
         ? Math.round((completedEnrollments / totalEnrollments) * 100)
         : 0;
-    const activeUsers = await prisma.enrollment.count({
-      where: { status: "active" },
-    });
-
+     const activeUsers = await prisma.user.count({
+   where: { role: "user", enrollments: { some: { status: "active" } } },
+ });
     // Engagement (weekly day-of-week enrollment counts as proxy)
     const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const weekEnrollments = await prisma.enrollment.findMany({
