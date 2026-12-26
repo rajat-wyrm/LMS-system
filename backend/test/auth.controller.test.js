@@ -1,28 +1,25 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const request = require('supertest');
-
-process.env.LOG_LEVEL = 'silent';
 const { prisma } = require('../src/config/db');
-const app = require('../src/app');
 const authController = require('../src/controllers/auth.controller');
 
-test('login returns 503 without issuing a demo admin token when the database is offline', async (t) => {
+test('login forwards database failures without issuing a demo admin session', async (t) => {
   const originalFindUnique = prisma.user.findUnique;
   t.after(() => { prisma.user.findUnique = originalFindUnique; });
-  prisma.user.findUnique = async () => {
-    throw Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
-  };
+  const failure = Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' });
+  prisma.user.findUnique = async () => { throw failure; };
+  const response = createResponse();
+  const next = t.mock.fn();
 
-  const response = await request(app)
-    .post('/api/auth/login')
-    .send({ email: 'admin.amit@lms.com', password: 'password123' })
-    .expect(503);
+  await authController.login(
+    { body: { email: 'admin.amit@lms.com', password: 'password123' } },
+    response,
+    next
+  );
 
-  assert.equal(response.body.success, false);
-  assert.equal(response.body.errorCode, 'DATABASE_UNAVAILABLE');
-  assert.equal(response.body.token, undefined);
-  assert.doesNotMatch(response.body.message, /ECONNREFUSED/);
+  assert.equal(next.mock.callCount(), 1);
+  assert.equal(next.mock.calls[0].arguments[0], failure);
+  assert.equal(response.payload, undefined);
 });
 
 // ---------------------------------------------------------------------------

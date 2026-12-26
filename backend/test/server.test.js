@@ -1,11 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter, once } = require('node:events');
+const http = require('node:http');
 const net = require('node:net');
 const cron = require('node-cron');
 const { Server } = require('socket.io');
 
 process.env.LOG_LEVEL = 'silent';
+process.env.CLIENT_URL = 'https://school.example/';
 const { runServer } = require('../server');
 const { prisma, getPrisma, isDatabaseUnavailable } = require('../src/config/db');
 const publisher = require('../src/jobs/coursePublisher');
@@ -47,8 +49,8 @@ function setup(t) {
     });
   });
 
-  function start(port = 0) {
-    const done = runServer({ port, runtime });
+  function start(options = { port: 0 }) {
+    const done = runServer({ ...options, runtime });
     t.after(async () => {
       runtime.emit('SIGTERM', 'SIGTERM');
       await done;
@@ -82,13 +84,38 @@ test('the server can load its configuration and shared database helpers', () => 
   assert.equal(isDatabaseUnavailable({ code: 'EADDRINUSE' }), false);
 });
 
-test('both entry points share the socket service and shutdown is safe before startup', async () => {
-  assert.equal(require('../../server').runServer, runServer);
-  assert.equal(require('../../src/socket.service'), sockets);
+test('loading the app starts no jobs and socket shutdown is safe before startup', async () => {
+  require('../src/app');
+  assert.equal(cron.getTasks().size, 0);
   await sockets.closeSocket();
   await sockets.closeSocket();
   assert.throws(() => sockets.getIO(), /not been initialized/);
 });
+
+for (const [configured, expected] of [[undefined, 5000], ['5001', 5001], ['6123', 6123]]) {
+  test(`PORT ${configured ?? 'unset'} selects port ${expected}`, async (t) => {
+    const previous = process.env.PORT;
+    t.after(() => {
+      if (previous === undefined) delete process.env.PORT;
+      else process.env.PORT = previous;
+    });
+    if (configured === undefined) delete process.env.PORT;
+    else process.env.PORT = configured;
+
+    // Verify what reaches listen() without requiring a particular port to be free.
+    const listen = http.Server.prototype.listen;
+    const spy = t.mock.method(http.Server.prototype, 'listen', function () {
+      return listen.call(this, 0);
+    });
+    const app = setup(t);
+    const done = app.start({});
+    await app.ready;
+    assert.equal(spy.mock.calls[0].arguments[0], expected);
+    app.runtime.emit('SIGINT', 'SIGINT');
+    await done;
+    app.assertClosed(0);
+  });
+}
 
 test('serves HTTP and Socket.IO, then closes once on repeated signals', async (t) => {
   const app = setup(t);
@@ -97,11 +124,13 @@ test('serves HTTP and Socket.IO, then closes once on repeated signals', async (t
   const io = sockets.getIO();
   assert.equal(app.connect.mock.callCount(), 1);
   assert.equal(app.query.mock.callCount(), 1);
+  assert.deepEqual([...app.query.mock.calls[0].arguments[0]], ['SELECT 1']);
   assert.equal(app.schedule.mock.callCount(), 1);
   assert.equal(cron.getTasks().size, 1);
   const url = `http://127.0.0.1:${server.address().port}`;
-  const response = await fetch(url);
-  assert.equal((await response.json()).success, true);
+  const response = await fetch(`${url}/health`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: 'OK', message: 'Server is healthy' });
   const handshake = await fetch(`${url}/socket.io/?EIO=4&transport=polling`);
   assert.match(await handshake.text(), /^0\{"sid":/);
   assert.equal(io.engine.clientsCount, 1);
@@ -113,6 +142,88 @@ test('serves HTTP and Socket.IO, then closes once on repeated signals', async (t
   assert.equal(io.engine.clientsCount, 0);
   assert.equal(app.stopPublisher.mock.callCount(), 1);
   assert.equal(app.errors.mock.callCount(), 0);
+  app.assertClosed(0);
+});
+
+test('HTTP and Socket.IO enforce the same origins, including preflight and handshake', async (t) => {
+  const app = setup(t);
+  const done = app.start();
+  const server = await app.ready;
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const polling = '/socket.io/?EIO=4&transport=polling';
+  const requests = [['/health', 'GET'], ['/api/auth/login', 'OPTIONS'], [polling, 'GET']];
+  for (const origin of ['http://localhost:5173', 'https://school.example']) {
+    for (const [path, method] of requests) {
+      const response = await fetch(url + path, { method, headers: { origin } });
+      assert.equal(response.status, method === 'OPTIONS' ? 204 : 200);
+      assert.equal(response.headers.get('access-control-allow-origin'), origin);
+      assert.equal(response.headers.get('access-control-allow-credentials'), 'true');
+      await response.text();
+    }
+  }
+
+  for (const origin of ['https://school.example.evil.test', 'null', 'http://localhost:51730']) {
+    for (const [path, method] of requests) {
+      const response = await fetch(url + path, { method, headers: { origin } });
+      assert.equal(response.status, 403);
+      assert.equal(response.headers.has('access-control-allow-origin'), false);
+      assert.equal(response.headers.has('access-control-allow-credentials'), false);
+      await response.text();
+    }
+  }
+  assert.equal(sockets.getIO().engine.clientsCount, 2);
+  app.runtime.emit('SIGTERM', 'SIGTERM');
+  await done;
+  app.assertClosed(0);
+});
+
+test('legacy and v1 routes still require authentication and health failures stay generic', async (t) => {
+  const app = setup(t);
+  const done = app.start();
+  const server = await app.ready;
+  const url = `http://127.0.0.1:${server.address().port}`;
+  for (const prefix of ['/api', '/api/v1']) {
+    for (const route of ['/auth/me', '/notifications']) {
+      const response = await fetch(url + prefix + route);
+      assert.equal(response.status, 401);
+      assert.equal((await response.json()).errorCode, 'AUTHENTICATION_ERROR');
+    }
+  }
+  app.query.mock.mockImplementation(async () => { throw new Error('internal DB details'); });
+  const response = await fetch(`${url}/health`);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { status: 'ERROR', message: 'Service unavailable' });
+  app.runtime.emit('SIGTERM', 'SIGTERM');
+  await done;
+  app.assertClosed(0);
+});
+
+test('shutdown drains an in-flight HTTP request before closing Redis and Prisma', async (t) => {
+  const app = setup(t);
+  const done = app.start();
+  const server = await app.ready;
+  let finishQuery;
+  const started = new Promise((resolve) => {
+    app.query.mock.mockImplementation(() => new Promise((finish) => {
+      finishQuery = finish;
+      resolve();
+    }));
+  });
+  const response = fetch(`http://127.0.0.1:${server.address().port}/health`, {
+    headers: { connection: 'close' },
+  });
+  await started;
+  app.runtime.emit('SIGTERM', 'SIGTERM');
+  await new Promise(setImmediate);
+  try {
+    assert.equal(server.listening, false);
+    assert.equal(app.quit.mock.callCount(), 0);
+    assert.equal(app.disconnect.mock.callCount(), 0);
+  } finally {
+    finishQuery([]);
+  }
+  assert.equal((await response).status, 200);
+  await done;
   app.assertClosed(0);
 });
 
@@ -205,7 +316,7 @@ test('a busy port rolls back every resource and preserves the startup error', as
   t.after(() => blocker.close());
   await once(blocker, 'listening');
   const app = setup(t);
-  await app.start(blocker.address().port);
+  await app.start({ port: blocker.address().port });
   assert.equal(app.schedule.mock.callCount(), 1);
   assert.equal(app.errors.mock.callCount(), 1);
   assert.equal(app.errors.mock.calls[0].arguments[0].err.code, 'EADDRINUSE');
@@ -249,7 +360,7 @@ test('Redis quit failure during startup rollback still disconnects Redis and Pri
   const app = setup(t);
   const disconnect = t.mock.method(redis, 'disconnect', () => {});
   app.quit.mock.mockImplementation(async () => { throw new Error('Redis quit failed'); });
-  await app.start(-1);
+  await app.start({ port: -1 });
   assert.equal(disconnect.mock.callCount(), 1);
   assert.equal(app.errors.mock.callCount(), 2);
   assert.equal(app.errors.mock.calls[0].arguments[0].err.code, 'ERR_SOCKET_BAD_PORT');

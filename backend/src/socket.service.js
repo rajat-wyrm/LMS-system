@@ -2,20 +2,9 @@ const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const { prisma } = require('./config/db');
 const logger = require('./utils/logger');
+const { isAllowedOrigin } = require('./config/cors');
 
 let io = null;
-
-// Mirrors the CORS allow-list used by the REST API in src/app.js
-const allowedOrigins = [
-  'http://localhost:3000',
-  'http://localhost:3001',
-  'http://localhost:8080',
-  'http://localhost:8081',
-  'http://localhost:8082',
-  'http://localhost:5173',
-  'http://localhost:5174',
-  process.env.CLIENT_URL,
-].filter(Boolean);
 
 const userRoom = (userId) => `user:${userId}`;
 const roleRoom = (role) => `role:${role}`;
@@ -27,13 +16,11 @@ const roleRoom = (role) => `role:${role}`;
 const initSocket = (httpServer) => {
   io = new Server(httpServer, {
     cors: {
-      origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-        // Preserve existing dev-friendly CORS behavior used elsewhere in the app
-        callback(null, true);
-      },
+      origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
       credentials: true,
     },
+    // WebSocket handshakes also need the origin check.
+    allowRequest: (req, callback) => callback(null, isAllowedOrigin(req.headers.origin)),
   });
 
   // Authenticate every socket connection with the same JWT issued by /auth/login

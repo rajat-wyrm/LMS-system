@@ -1,8 +1,6 @@
 require('./src/config/env');
 
 const http = require('node:http');
-const path = require('node:path');
-const { randomBytes } = require('node:crypto');
 const { once } = require('node:events');
 const logger = require('./src/utils/logger');
 const { connectDB, getPrisma, isDatabaseUnavailable } = require('./src/config/db');
@@ -27,7 +25,7 @@ const closeRedis = async (redis) => {
 };
 
 // Resolve only after startup has settled and every cleanup has been attempted.
-async function runServer({ port = Number(process.env.PORT) || 5000, runtime = process, dev = false } = {}) {
+async function runServer({ port = Number(process.env.PORT || 5000), runtime = process } = {}) {
   const cleanup = [];
   let exitCode = 0;
   let shutdownRequested = false;
@@ -46,24 +44,12 @@ async function runServer({ port = Number(process.env.PORT) || 5000, runtime = pr
   runtime.on('SIGTERM', handleSignal);
 
   try {
-    let local;
-    if (dev && process.env.NODE_ENV !== 'production') {
-      process.env.JWT_SECRET ||= randomBytes(32).toString('hex');
-      if (!process.env.DATABASE_URL && !process.env.PGHOST && !process.env.PGDATABASE) {
-        const { openLocalDatabase } = require('./src/config/localDatabase');
-        logger.info('No DATABASE_URL configured. Opening the development database in backend/.local/postgres.');
-        local = await openLocalDatabase(path.join(__dirname, '.local', 'postgres'));
-        cleanup.push(['Development database', local.close]);
-      }
-    }
-
     // Register cleanup before connecting or loading the app, since either can fail.
-    const prisma = getPrisma(local?.adapter);
+    const prisma = getPrisma();
     cleanup.push(['Prisma', () => prisma.$disconnect()]);
     const redis = require('./src/services/redis.service');
     cleanup.push(['Redis', () => closeRedis(redis)]);
 
-    if (shutdownRequested) return;
     await connectDB();
     if (shutdownRequested) return;
 
@@ -79,17 +65,14 @@ async function runServer({ port = Number(process.env.PORT) || 5000, runtime = pr
     cleanup.push(['Scheduled course publisher', stopScheduledCoursePublisher]);
     initScheduledCoursePublisher();
 
-    server.listen(port, local ? '127.0.0.1' : undefined);
+    server.listen(port);
     await once(server, 'listening');
     logger.info(`Server is running on port ${server.address().port}`);
     await shutdown;
   } catch (error) {
     exitCode = 1;
     if (isDatabaseUnavailable(error)) {
-      const hint = dev && process.env.NODE_ENV !== 'production'
-        ? ' To use the local database, unset DATABASE_URL, PGHOST and PGDATABASE.'
-        : '';
-      logger.error({ code: error.code }, `Cannot reach PostgreSQL. Check backend/.env and the database service.${hint}`);
+      logger.error({ code: error.code }, 'Cannot reach PostgreSQL. Check backend/.env and the database service.');
     } else {
       logger.error({ err: error }, 'Failed to start backend server.');
     }
@@ -110,6 +93,6 @@ async function runServer({ port = Number(process.env.PORT) || 5000, runtime = pr
   }
 }
 
-if (require.main === module) void runServer({ dev: process.argv.includes('--dev') });
+if (require.main === module) void runServer();
 
 module.exports = { runServer };

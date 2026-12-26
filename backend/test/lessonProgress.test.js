@@ -1,22 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert");
-const { getPrisma } = require("../src/config/db");
-const { openLocalDatabase } = require("../src/config/localDatabase");
-
-let database, prisma, completeLesson;
-test.before(async () => {
-  database = await openLocalDatabase();
-  prisma = getPrisma(database.adapter);
-  ({ completeLesson } = require("../src/controllers/courses.controller"));
-});
-
-test.after(async () => {
-  try {
-    await prisma?.$disconnect();
-  } finally {
-    await database?.close();
-  }
-});
+const { prisma } = require("../src/config/db");
+const { completeLesson } = require("../src/controllers/courses.controller");
 
 const makeRes = () => {
   const res = {

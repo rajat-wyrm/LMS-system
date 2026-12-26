@@ -12,8 +12,20 @@ const setupSwagger = require("./docs/swagger");
 const redisClient = require("./services/redis.service");
 const { prisma } = require("./config/db");
 const requestLogger = require("./middlewares/requestLogger");
+const { isAllowedOrigin } = require("./config/cors");
+const AppError = require("./utils/AppError");
 
 const app = express();
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (isAllowedOrigin(origin)) return callback(null, true);
+      callback(new AppError("Origin not allowed", 403, "ORIGIN_NOT_ALLOWED"));
+    },
+    credentials: true,
+  })
+);
 
 // ============================================================
 // Swagger Documentation
@@ -63,59 +75,12 @@ const limiter = rateLimit({
 
 app.use("/api", limiter);
 
-// ============================================================
-// CORS
-// ============================================================
-
-const allowedOrigins = [
-  "http://localhost:3000",
-  "http://localhost:3001",
-  "http://localhost:8080",
-  "http://localhost:8081",
-  "http://localhost:8082",
-  "http://localhost:5173",
-  "http://localhost:5174",
-  process.env.CLIENT_URL,
-].filter(Boolean);
-
-app.use(
-  cors({
-    origin: function (origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(null, true);
-      }
-    },
-    credentials: true,
-  })
-);
-
-// ============================================================
-// Body Parsers
-// ============================================================
-
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
-// ============================================================
-// Request Logger
-// ============================================================
-
 app.use(requestLogger);
 
-// ============================================================
-// Static Uploads
-// ============================================================
-
-app.use(
-  "/uploads",
-  express.static(path.join(__dirname, "../uploads"))
-);
-
-// ============================================================
-// API V1 ROUTES
-// ============================================================
+app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
 const authRoutesV1 = require("./routes/v1/auth.routes");
 const courseRoutesV1 = require("./routes/v1/courses.routes");
@@ -169,38 +134,26 @@ app.use("/api/reviews", reviewRoutesV1);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/notifications", notificationRoutesV1);
 
-// ============================================================
-// Default Route
-// ============================================================
-
 app.get("/", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Welcome to LMS Backend API",
-  });
+  res.status(200).json({ success: true, message: "Welcome to LMS Backend API" });
 });
 
-// ============================================================
-// Health Check
-// ============================================================
-
+// Health check
 app.get("/health", async (req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
+    await redisClient.ping();
 
-    const redisStatus = await redisClient.ping();
-
-    res.status(200).json({
-      status: "ok",
-      db: "ok",
-      redis: redisStatus === "PONG" ? "ok" : redisStatus,
+    return res.status(200).json({
+      status: "OK",
+      message: "Server is healthy",
     });
   } catch (error) {
-    logger.error({ err: error }, "Health check failed");
+    logger.error(error);
 
-    res.status(503).json({
-      status: "error",
-      details: error.message,
+    return res.status(503).json({
+      status: "ERROR",
+      message: "Service unavailable",
     });
   }
 });
@@ -210,8 +163,6 @@ app.get("/health", async (req, res) => {
 // ============================================================
 
 app.use((req, res, next) => {
-  const AppError = require("./utils/AppError");
-
   next(
     new AppError(
       `Not Found - ${req.originalUrl}`,
@@ -220,10 +171,6 @@ app.use((req, res, next) => {
     )
   );
 });
-
-// ============================================================
-// GLOBAL ERROR HANDLER
-// ============================================================
 
 app.use(errorHandler);
 
