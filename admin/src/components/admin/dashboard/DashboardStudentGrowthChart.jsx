@@ -81,7 +81,7 @@ const DashboardStudentGrowthChart = () => {
           <div>
             <h2 className="text-base font-bold admin-text-primary">Student Growth Overview</h2>
             <p className="text-[11px] admin-text-secondary mt-0.5">
-              Enrollment trend over the last 6 months
+              New student registrations over the last 12 months 
             </p>
           </div>
         </div>
