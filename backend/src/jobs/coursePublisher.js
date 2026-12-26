@@ -1,33 +1,47 @@
 const cron = require('node-cron');
 const { prisma } = require('../config/db');
+const logger = require('../utils/logger');
 
-const initScheduledCoursePublisher = () => {
-  // Har 1 minute me check karega (* * * * *)
-  const task = cron.schedule('* * * * *', async () => {
-    try {
-      const now = new Date();
+let scheduledTask = null;
+const activeRuns = new Set();
 
-      const result = await prisma.course.updateMany({
-        where: {
-          status: 'pending',
-          publishAt: {
-            lte: now, // Jab publishAt ka time current time se pehle ya barabar ho gaya ho
-          },
-        },
-        data: {
-          status: 'approved',
-        },
-      });
+const publishCourses = async () => {
+  try {
+    const result = await prisma.course.updateMany({
+      where: { status: 'pending', publishAt: { lte: new Date() } },
+      data: { status: 'approved' },
+    });
 
-      if (result.count > 0) {
-        console.log(`[Cron Job] Successfully published ${result.count} scheduled course(s).`);
-      }
-    } catch (error) {
-      console.error('[Cron Job Error] Scheduled course publishing failed:', error);
+    if (result.count > 0) {
+      logger.info(`Published ${result.count} scheduled course(s).`);
     }
-  });
-
-  return task;
+  } catch (error) {
+    logger.error({ err: error }, 'Scheduled course publishing failed.');
+  }
 };
 
-module.exports = { initScheduledCoursePublisher };
+const initScheduledCoursePublisher = () => {
+  if (!scheduledTask) {
+    scheduledTask = cron.schedule('* * * * *', () => {
+      if (!scheduledTask) return;
+      const run = publishCourses();
+      activeRuns.add(run);
+      return run.finally(() => activeRuns.delete(run));
+    });
+  }
+  return stopScheduledCoursePublisher;
+};
+
+const stopScheduledCoursePublisher = async () => {
+  const task = scheduledTask;
+  scheduledTask = null;
+  try {
+    // node-cron destroy() stops the timer and removes it from the registry.
+    if (task?.destroy) await task.destroy();
+    else await task?.stop();
+  } finally {
+    await Promise.allSettled(activeRuns);
+  }
+};
+
+module.exports = { initScheduledCoursePublisher, stopScheduledCoursePublisher };

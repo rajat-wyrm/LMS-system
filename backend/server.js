@@ -1,53 +1,98 @@
-require('dotenv').config();
-const http = require('http');
-const app = require('./src/app');
-// Initialize workers
-// require('./src/workers/email.worker');
-const { connectDB, prisma } = require('./src/config/db');
-const { initSocket } = require('./src/socket.service');
+require('./src/config/env');
 
+const http = require('node:http');
+const { once } = require('node:events');
 const logger = require('./src/utils/logger');
-const redisClient = require('./src/services/redis.service');
+const { connectDB, getPrisma, isDatabaseUnavailable } = require('./src/config/db');
 
-const PORT = process.env.PORT || 5000;
-let server;
-
-connectDB()
-  .then(() => {
-    const httpServer = http.createServer(app);
-    initSocket(httpServer);
-
-    server = httpServer.listen(PORT, () => {
-      logger.info(`Server is running on port ${PORT}`);
-      logger.info('Socket.IO real-time notifications enabled');
-    });
-  })
-  .catch((err) => {
-    logger.error({ err }, 'Failed to connect to database. Server not started.');
+const closeHttpServer = async (server) => {
+  // Socket.IO normally closes the listener itself.
+  if (!server.listening) return;
+  await new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+    server.closeIdleConnections?.();
   });
+};
 
-// Graceful Shutdown Handler
-const gracefulShutdown = async (signal) => {
-  logger.info(`Received ${signal}, shutting down gracefully...`);
-
-  if (server) {
-    server.close(async () => {
-      logger.info('HTTP server closed.');
-      try {
-        await prisma.$disconnect();
-        logger.info('Prisma disconnected.');
-        await redisClient.quit();
-        logger.info('Redis disconnected.');
-        process.exit(0);
-      } catch (err) {
-        logger.error({ err }, 'Error during disconnect');
-        process.exit(1);
-      }
-    });
-  } else {
-    process.exit(0);
+const closeRedis = async (redis) => {
+  if (redis.status === 'end') return;
+  try {
+    await redis.quit();
+  } catch (error) {
+    redis.disconnect();
+    throw error;
   }
 };
 
-process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+// Resolve only after startup has settled and every cleanup has been attempted.
+async function runServer({ port = Number(process.env.PORT || 5000), runtime = process } = {}) {
+  const cleanup = [];
+  let exitCode = 0;
+  let shutdownRequested = false;
+  let handleSignal;
+  const shutdown = new Promise((resolve) => {
+    handleSignal = (signal) => {
+      if (shutdownRequested) return;
+      shutdownRequested = true;
+      logger.info(`Received ${signal}, shutting down gracefully...`);
+      resolve();
+    };
+  });
+
+  // Keep both handlers installed through cleanup, even for repeated signals.
+  runtime.on('SIGINT', handleSignal);
+  runtime.on('SIGTERM', handleSignal);
+
+  try {
+    // Register cleanup before connecting or loading the app, since either can fail.
+    const prisma = getPrisma();
+    cleanup.push(['Prisma', () => prisma.$disconnect()]);
+    const redis = require('./src/services/redis.service');
+    cleanup.push(['Redis', () => closeRedis(redis)]);
+
+    await connectDB();
+    if (shutdownRequested) return;
+
+    const app = require('./src/app');
+    const { initSocket, closeSocket } = require('./src/socket.service');
+    const { initScheduledCoursePublisher, stopScheduledCoursePublisher } = require('./src/jobs/coursePublisher');
+
+    const server = http.createServer(app);
+    cleanup.push(['HTTP server', () => closeHttpServer(server)]);
+    // Register each stop function first so partial initialization also rolls back.
+    cleanup.push(['Socket.IO', closeSocket]);
+    initSocket(server);
+    cleanup.push(['Scheduled course publisher', stopScheduledCoursePublisher]);
+    initScheduledCoursePublisher();
+
+    server.listen(port);
+    await once(server, 'listening');
+    logger.info(`Server is running on port ${server.address().port}`);
+    await shutdown;
+  } catch (error) {
+    exitCode = 1;
+    if (isDatabaseUnavailable(error)) {
+      logger.error({ code: error.code }, 'Cannot reach PostgreSQL. Check backend/.env and the database service.');
+    } else {
+      logger.error({ err: error }, 'Failed to start backend server.');
+    }
+  } finally {
+    // Stop the publisher and traffic before disconnecting their dependencies.
+    for (const [name, close] of cleanup.reverse()) {
+      try {
+        await close();
+        logger.info(`${name} closed.`);
+      } catch (error) {
+        exitCode = 1;
+        logger.error({ err: error }, `Failed to close ${name}.`);
+      }
+    }
+    runtime.off('SIGINT', handleSignal);
+    runtime.off('SIGTERM', handleSignal);
+    runtime.exitCode = exitCode;
+  }
+}
+
+if (require.main === module) void runServer();
+
+module.exports = { runServer };

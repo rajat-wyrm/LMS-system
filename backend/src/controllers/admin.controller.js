@@ -1,7 +1,7 @@
 const bcrypt = require("bcryptjs");
 const { prisma } = require("../config/db");
 const { logAdminAction } = require("../utils/auditLogger");
-const notificationService = require("../services/notification.service");
+const notificationService = require("../notification.service");
 // Helpers
 const getTrend = (curr, prev) => {
   if (prev === 0) {

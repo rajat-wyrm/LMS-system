@@ -1,4 +1,3 @@
-
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -9,18 +8,24 @@ const path = require("path");
 
 const logger = require("./utils/logger");
 const { errorHandler } = require("./middlewares/error.middleware");
+const setupSwagger = require("./docs/swagger");
 const redisClient = require("./services/redis.service");
 const { prisma } = require("./config/db");
 const requestLogger = require("./middlewares/requestLogger");
-
-const { initScheduledCoursePublisher } = require("./jobs/coursePublisher");
+const { isAllowedOrigin } = require("./config/cors");
+const AppError = require("./utils/AppError");
 
 const app = express();
 
-// Initialize Cron Job
-if (process.env.NODE_ENV !== "test") {
-  app.locals.coursePublisherTask = initScheduledCoursePublisher();
-}
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (isAllowedOrigin(origin)) return callback(null, true);
+      callback(new AppError("Origin not allowed", 403, "ORIGIN_NOT_ALLOWED"));
+    },
+    credentials: true,
+  })
+);
 
 // ============================================================
 // Swagger Documentation
@@ -68,61 +73,25 @@ const limiter = rateLimit({
   passOnStoreError: true,
 });
 
-const app = express();
-
-// Do not start scheduled jobs during tests.
-if (process.env.NODE_ENV !== "test") {
-  initScheduledCoursePublisher();
-}
-
-// CORS configuration
-// Preserve the original main-branch CORS behavior.
-const allowedOrigins = [
-  "http://localhost:3000",
-  "http://localhost:3001",
-  "http://localhost:8080",
-  "http://localhost:8081",
-  "http://localhost:8082",
-  "http://localhost:5173",
-  "http://localhost:5174",
-  process.env.CLIENT_URL,
-].filter(Boolean);
-
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      return callback(null, true);
-    },
-    credentials: true,
-  })
-);
-
-app.use(compression());
-app.use(pinoHttp({ logger }));
-
-app.use(
-  helmet({
-    crossOriginResourcePolicy: {
-      policy: "cross-origin",
-    },
-  })
-);
-
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 100,
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
 app.use("/api", limiter);
 
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
-app.use(require("./middlewares/requestLogger"));
+app.use(requestLogger);
 
 app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
+
+const authRoutesV1 = require("./routes/v1/auth.routes");
+const courseRoutesV1 = require("./routes/v1/courses.routes");
+const enrollmentRoutesV1 = require("./routes/v1/enrollment.routes");
+const userRoutesV1 = require("./routes/v1/users.routes");
+const adminRoutesV1 = require("./routes/v1/admin.routes");
+const profileRoutesV1 = require("./routes/v1/profile.routes");
+const uploadRoutesV1 = require("./routes/v1/upload.routes");
+const wishlistRoutesV1 = require("./routes/v1/wishlist.routes");
+const categoryRoutesV1 = require("./routes/v1/categories.routes");
+const reviewRoutesV1 = require("./routes/v1/review.routes");
 
 const analyticsRoutes = require("./analytics/analytics.routes");
 const auditRoutes = require("./routes/v1/audit.routes");
@@ -165,8 +134,9 @@ app.use("/api/reviews", reviewRoutesV1);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/notifications", notificationRoutesV1);
 
-// Legacy notifications endpoint: register exactly once.
-app.use("/api/notifications", notificationRoutes);
+app.get("/", (req, res) => {
+  res.status(200).json({ success: true, message: "Welcome to LMS Backend API" });
+});
 
 // Health check
 app.get("/health", async (req, res) => {
@@ -193,8 +163,6 @@ app.get("/health", async (req, res) => {
 // ============================================================
 
 app.use((req, res, next) => {
-  const AppError = require("./utils/AppError");
-
   next(
     new AppError(
       `Not Found - ${req.originalUrl}`,
@@ -204,12 +172,7 @@ app.use((req, res, next) => {
   );
 });
 
-// Not found handler
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    message: "Route not found",
-  });
-});
+app.use(errorHandler);
 
+module.exports = app;
 
