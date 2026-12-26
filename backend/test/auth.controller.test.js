@@ -239,3 +239,123 @@ test('login forwards database errors instead of falling back to demo credentials
     prisma.user.findUnique = originalFindUnique;
   }
 });
+
+test('getMe returns user profile including bio and avatar without selecting password', async () => {
+  const originalFindUnique = prisma.user.findUnique;
+  let capturedSelect = null;
+
+  prisma.user.findUnique = async ({ where, select }) => {
+    assert.equal(where.id, 'user-1');
+    capturedSelect = select;
+    return {
+      id: 'user-1',
+      name: 'Test User',
+      email: 'user@lms.com',
+      role: 'user',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      bio: 'Full-stack learner',
+      avatar: 'https://example.com/avatar.png',
+    };
+  };
+
+  try {
+    const response = createMockResponse();
+    await authController.getMe(
+      { user: { id: 'user-1' } },
+      response,
+      (err) => {
+        throw err;
+      }
+    );
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.payload.success, true);
+    assert.equal(response.payload.data.bio, 'Full-stack learner');
+    assert.equal(response.payload.data.avatar, 'https://example.com/avatar.png');
+    assert.equal(capturedSelect.password, undefined);
+    assert.equal(response.payload.data.password, undefined);
+  } finally {
+    prisma.user.findUnique = originalFindUnique;
+  }
+});
+
+test('getMe handles nullable bio and avatar fields', async () => {
+  const originalFindUnique = prisma.user.findUnique;
+
+  prisma.user.findUnique = async () => ({
+    id: 'user-2',
+    name: 'No Profile User',
+    email: 'noprofile@lms.com',
+    role: 'user',
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    bio: null,
+    avatar: null,
+  });
+
+  try {
+    const response = createMockResponse();
+    await authController.getMe(
+      { user: { id: 'user-2' } },
+      response,
+      (err) => {
+        throw err;
+      }
+    );
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.payload.success, true);
+    assert.equal(response.payload.data.bio, null);
+    assert.equal(response.payload.data.avatar, null);
+  } finally {
+    prisma.user.findUnique = originalFindUnique;
+  }
+});
+
+test('getMe returns 404 when user is not found', async () => {
+  const originalFindUnique = prisma.user.findUnique;
+  prisma.user.findUnique = async () => null;
+
+  try {
+    const response = createMockResponse();
+    await authController.getMe(
+      { user: { id: 'missing-user' } },
+      response,
+      (err) => {
+        throw err;
+      }
+    );
+
+    assert.equal(response.statusCode, 404);
+    assert.equal(response.payload.success, false);
+    assert.equal(response.payload.error, 'User not found');
+  } finally {
+    prisma.user.findUnique = originalFindUnique;
+  }
+});
+
+test('getMe forwards unexpected database errors to next', async () => {
+  const originalFindUnique = prisma.user.findUnique;
+  prisma.user.findUnique = async () => {
+    const error = new Error('DB failure');
+    error.code = 'ECONNRESET';
+    throw error;
+  };
+
+  try {
+    let capturedError = null;
+    const response = createMockResponse();
+
+    await authController.getMe(
+      { user: { id: 'user-1' } },
+      response,
+      (err) => {
+        capturedError = err;
+      }
+    );
+
+    assert.ok(capturedError);
+    assert.equal(capturedError.code, 'ECONNRESET');
+  } finally {
+    prisma.user.findUnique = originalFindUnique;
+  }
+});
