@@ -22,8 +22,8 @@ const formatRevenue = (n) => {
 // Dashboard Stats
 const getStudentGrowthSnapshot = async (months = 6) => {
   const rangeStart = new Date();
-  rangeStart.setMonth(rangeStart.getMonth() - (months - 1));
   rangeStart.setDate(1);
+  rangeStart.setMonth(rangeStart.getMonth() - (months - 1));
   rangeStart.setHours(0, 0, 0, 0);
 
   const recentStudents = await prisma.user.findMany({
