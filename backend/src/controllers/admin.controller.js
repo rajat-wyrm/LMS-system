@@ -22,8 +22,8 @@ const formatRevenue = (n) => {
 // Dashboard Stats
 const getStudentGrowthSnapshot = async (months = 6) => {
   const rangeStart = new Date();
-  rangeStart.setMonth(rangeStart.getMonth() - (months - 1));
   rangeStart.setDate(1);
+  rangeStart.setMonth(rangeStart.getMonth() - (months - 1));
   rangeStart.setHours(0, 0, 0, 0);
 
   const recentStudents = await prisma.user.findMany({
@@ -804,10 +804,9 @@ exports.getAnalytics = async (req, res, next) => {
       totalEnrollments > 0
         ? Math.round((completedEnrollments / totalEnrollments) * 100)
         : 0;
-    const activeUsers = await prisma.enrollment.count({
-      where: { status: "active" },
-    });
-
+     const activeUsers = await prisma.user.count({
+   where: { role: "user", enrollments: { some: { status: "active" } } },
+ });
     // Engagement (weekly day-of-week enrollment counts as proxy)
     const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const weekEnrollments = await prisma.enrollment.findMany({
@@ -826,27 +825,20 @@ exports.getAnalytics = async (req, res, next) => {
     }));
 
     // Funnel (all-time)
-    const totalUsers = await prisma.user.count();
+    const enrolledStudents = await prisma.user.count({
+      where: { role: "user", enrollments: { some: {} } },
+    });
+    const completedStudents = await prisma.user.count({
+      where: { role: "user", enrollments: { some: { status: "completed" } } },
+    });
+    const toPct = (count) =>
+      totalStudents > 0
+        ? parseFloat(((count / totalStudents) * 100).toFixed(1))
+        : 0;
     const funnelStages = [
-      { stage: "Signups", count: totalUsers, pct: 100, color: "#3B82F6" },
-      {
-        stage: "Enrolled",
-        count: totalEnrollments,
-        pct:
-          totalUsers > 0
-            ? parseFloat(((totalEnrollments / totalUsers) * 100).toFixed(1))
-            : 0,
-        color: "#8B5CF6",
-      },
-      {
-        stage: "Completed",
-        count: completedEnrollments,
-        pct:
-          totalUsers > 0
-            ? parseFloat(((completedEnrollments / totalUsers) * 100).toFixed(1))
-            : 0,
-        color: "#10B981",
-      },
+      { stage: "Signups", count: totalStudents, pct: 100, color: "#3B82F6" },
+      { stage: "Enrolled", count: enrolledStudents, pct: toPct(enrolledStudents), color: "#8B5CF6" },
+      { stage: "Completed", count: completedStudents, pct: toPct(completedStudents), color: "#10B981" },
     ];
 
     res.status(200).json({

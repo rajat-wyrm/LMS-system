@@ -81,7 +81,7 @@ const DashboardStudentGrowthChart = () => {
           <div>
             <h2 className="text-base font-bold admin-text-primary">Student Growth Overview</h2>
             <p className="text-[11px] admin-text-secondary mt-0.5">
-              Enrollment trend over the last 6 months
+              New student registrations over the last 12 months 
             </p>
           </div>
         </div>
@@ -153,7 +153,8 @@ const DashboardStudentGrowthChart = () => {
               tick={{ fontSize: 10, fill: 'var(--admin-text-muted)' }}
               axisLine={false}
               tickLine={false}
-              tickFormatter={(v) => `${(v / 1000).toFixed(1)}k`}
+              tickFormatter={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v)}
+              allowDecimals={false}
               width={36}
             />
             <Tooltip content={<ChartTooltip />} cursor={{ stroke: '#3B82F6', strokeWidth: 1, strokeDasharray: '4 4' }} />
