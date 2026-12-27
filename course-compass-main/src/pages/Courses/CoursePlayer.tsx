@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { courseApi } from "@/api/course.api";
+import { tutorApi } from "@/api/tutor.api";
 import { useAuth } from "@/store/AuthContext";
 import { toast } from "sonner";
 
@@ -41,16 +42,11 @@ export default function CoursePlayer() {
     useAudioAnalyser(videoElement);
 
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
-
   const [course, setCourse] = useState<any>(null);
   const [enrollment, setEnrollment] = useState<any>(null);
-
   const [isLoading, setIsLoading] = useState(true);
   const [isMarkingComplete, setIsMarkingComplete] = useState(false);
-
   const [activeLessonIndex, setActiveLessonIndex] = useState(0);
-
-  // To check if they are actually enrolled
   const [isEnrolled, setIsEnrolled] = useState(false);
 
   const [syncStatus, setSyncStatus] = useState<
@@ -59,21 +55,19 @@ export default function CoursePlayer() {
 
   const [hasResumed, setHasResumed] = useState(false);
 
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const [question, setQuestion] = useState("");
   const [aiAnswer, setAiAnswer] = useState("");
   const [isAskingAI, setIsAskingAI] = useState(false);
-  // Sync queue to backend
-
 
   // Sync progress with backend
-
   const syncProgress = async (retryCount = 0) => {
     if (!navigator.onLine || !id) {
       setSyncStatus("offline");
       return;
     }
+
     const queue = getSyncQueue(id);
 
     if (
@@ -86,7 +80,6 @@ export default function CoursePlayer() {
     }
 
     setSyncStatus("syncing");
-
 
     try {
       const res = await courseApi.syncProgress(id, queue);
@@ -114,27 +107,22 @@ export default function CoursePlayer() {
       }
     } catch (err) {
       console.error("Sync progress failed", err);
-
       setSyncStatus("offline");
 
       if (retryCount < 3) {
         const delay = Math.pow(2, retryCount) * 1000;
-
         setTimeout(() => syncProgress(retryCount + 1), delay);
       }
     }
   };
 
-
   // Fetch enrollment
-
   const fetchEnrollment = async (lessonsCount?: number) => {
+    if (!id) return null;
+
     try {
-      const res = await courseApi.getEnrollmentByCourse(id!);
-
+      const res = await courseApi.getEnrollmentByCourse(id);
       const fetched = res.data.data;
-
-      // Conflict Resolution: merge local unsynced pending changes
       const queue = getSyncQueue(id);
 
       const count =
@@ -146,21 +134,20 @@ export default function CoursePlayer() {
         count
       );
 
-
       setEnrollment(merged);
-
       return merged;
-    } catch (e) {
+    } catch (error) {
       return null;
     }
   };
 
-
+  // Fetch course data
   useEffect(() => {
     const fetchData = async () => {
-      try {
-        const courseRes = await courseApi.getCourseById(id!);
+      if (!id) return;
 
+      try {
+        const courseRes = await courseApi.getCourseById(id);
         const c = courseRes.data.data;
 
         c.lessons = [...(c.lessons || [])].sort(
@@ -173,7 +160,6 @@ export default function CoursePlayer() {
           setIsEnrolled(true);
         } else {
           const enr = await fetchEnrollment(c.lessons.length);
-
           setIsEnrolled(!!enr);
         }
       } catch (err) {
@@ -182,11 +168,11 @@ export default function CoursePlayer() {
         setIsLoading(false);
       }
     };
+
     if (id) fetchData();
   }, [id, user]);
 
   // Online/offline listeners
-
   useEffect(() => {
     const handleOnlineStatus = () => {
       if (navigator.onLine) {
@@ -200,11 +186,13 @@ export default function CoursePlayer() {
     window.addEventListener("offline", handleOnlineStatus);
 
     handleOnlineStatus();
+
     return () => {
       window.removeEventListener("online", handleOnlineStatus);
       window.removeEventListener("offline", handleOnlineStatus);
     };
   }, []);
+
   // Resume playback on load
   useEffect(() => {
     if (course && enrollment && !hasResumed) {
@@ -212,7 +200,7 @@ export default function CoursePlayer() {
 
       if (lastId) {
         const idx = course.lessons.findIndex(
-          (l: any) => l.id === lastId
+          (lesson: any) => lesson.id === lastId
         );
 
         if (idx !== -1) {
@@ -229,7 +217,7 @@ export default function CoursePlayer() {
 
   // Track active lesson change
   useEffect(() => {
-    if (activeLesson && enrollment) {
+    if (activeLesson && enrollment && id) {
       const queue = getSyncQueue(id);
 
       queue.lastWatchedLessonId = activeLesson.id;
@@ -252,7 +240,7 @@ export default function CoursePlayer() {
 
   // Mark lesson complete
   const handleMarkComplete = async () => {
-    if (!enrollment || !activeLesson) return;
+    if (!enrollment || !activeLesson || !id) return;
 
     const updatedCompletedLessons = [
       ...(enrollment.completedLessons || []),
@@ -260,7 +248,7 @@ export default function CoursePlayer() {
 
     if (
       !updatedCompletedLessons.some(
-        (l: any) => l.id === activeLesson.id
+        (lesson: any) => lesson.id === activeLesson.id
       )
     ) {
       updatedCompletedLessons.push({
@@ -305,7 +293,7 @@ export default function CoursePlayer() {
 
   // Track video playback position
   const handleTimeUpdate = () => {
-    if (!videoRef.current || !activeLesson) return;
+    if (!videoRef.current || !activeLesson || !id) return;
 
     const currentTime = Math.floor(
       videoRef.current.currentTime
@@ -320,6 +308,7 @@ export default function CoursePlayer() {
       queue.playbackPositions[activeLesson.id] = currentTime;
 
       saveSyncQueue(id, queue);
+
       setEnrollment((prev: any) => {
         if (!prev) return null;
 
@@ -336,18 +325,23 @@ export default function CoursePlayer() {
           playbackPositions: positions,
         };
       });
+
       syncProgress();
     }
   };
 
   // Resume video from saved position
   const handleLoadedMetadata = () => {
-    if (!videoRef.current || !activeLesson || !enrollment) {
+    if (
+      !videoRef.current ||
+      !activeLesson ||
+      !enrollment ||
+      !id
+    ) {
       return;
     }
 
     const queue = getSyncQueue(id);
-
     const localPos =
       queue.playbackPositions[activeLesson.id];
 
@@ -368,6 +362,35 @@ export default function CoursePlayer() {
       );
     }
   };
+
+  // Ask AI Tutor
+  const handleAskAI = async () => {
+    if (!question.trim() || !id || isAskingAI) return;
+
+    try {
+      setIsAskingAI(true);
+      setAiAnswer("");
+
+      const response = await tutorApi.askQuestion(
+        id,
+        question.trim(),
+        undefined
+      );
+
+      if (!response?.answer) {
+        throw new Error("No answer received");
+      }
+
+      setAiAnswer(response.answer);
+      setQuestion("");
+    } catch (error) {
+      console.error("AI Tutor error:", error);
+      toast.error("Failed to get an answer from AI Tutor.");
+    } finally {
+      setIsAskingAI(false);
+    }
+  };
+
   // Loading state
   if (isLoading) {
     return (
@@ -405,7 +428,9 @@ export default function CoursePlayer() {
   }
 
   const completedLessonIds = new Set(
-    enrollment?.completedLessons?.map((l: any) => l.id) || []
+    enrollment?.completedLessons?.map(
+      (lesson: any) => lesson.id
+    ) || []
   );
 
   const isCurrentCompleted = completedLessonIds.has(
@@ -534,25 +559,28 @@ export default function CoursePlayer() {
               </span>
             </div>
 
-            {isFullyCompleted && enrollment.certificateApproved && (
-              <Link
-                to={`/certificate/${id}`}
-                className="btn-primary !py-1.5 !px-3 text-sm flex items-center gap-2"
-              >
-                <Award className="w-4 h-4" />
-                View Certificate
-              </Link>
-            )}
+            {isFullyCompleted &&
+              enrollment.certificateApproved && (
+                <Link
+                  to={`/certificate/${id}`}
+                  className="btn-primary !py-1.5 !px-3 text-sm flex items-center gap-2"
+                >
+                  <Award className="w-4 h-4" />
+                  View Certificate
+                </Link>
+              )}
 
-            {isFullyCompleted && !enrollment.certificateApproved && (
-              <div className="bg-muted/50 border border-border text-muted-foreground px-3 py-1.5 rounded-lg text-sm flex items-center gap-2">
-                <Clock className="w-4 h-4" />
-                Pending Approval
-              </div>
-            )}
+            {isFullyCompleted &&
+              !enrollment.certificateApproved && (
+                <div className="bg-muted/50 border border-border text-muted-foreground px-3 py-1.5 rounded-lg text-sm flex items-center gap-2">
+                  <Clock className="w-4 h-4" />
+                  Pending Approval
+                </div>
+              )}
           </div>
         )}
       </div>
+
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden h-[calc(100vh-130px)]">
         {/* Left: Player Area */}
         <div className="flex-1 overflow-y-auto flex flex-col bg-black/5 relative pb-20">
@@ -605,18 +633,25 @@ export default function CoursePlayer() {
               )}
             </div>
           </div>
+
           {/* AI Tutor */}
           <div className="p-6 lg:p-10 max-w-4xl mx-auto w-full border-t border-border">
-            <h3 className="text-xl font-bold mb-3">AI Course Tutor</h3>
+            <h3 className="text-xl font-bold mb-3">
+              AI Course Tutor
+            </h3>
+
             <p className="text-sm text-muted-foreground mb-4">
-              Ask questions about this course and get help from your AI Tutor.
+              Ask questions about this course and get help
+              from your AI Tutor.
             </p>
+
             <textarea
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder="Ask something about this course..."
               className="w-full min-h-24 p-3 rounded-lg border border-border bg-background"
             />
+
             <button
               onClick={handleAskAI}
               disabled={!question.trim() || isAskingAI}
@@ -624,13 +659,20 @@ export default function CoursePlayer() {
             >
               {isAskingAI ? "Thinking..." : "Ask AI"}
             </button>
+
             {aiAnswer && (
               <div className="mt-5 p-4 rounded-lg border border-border bg-muted/30">
-                <h4 className="font-semibold mb-2">AI Tutor's Answer</h4>
-                <p className="whitespace-pre-wrap text-sm">{aiAnswer}</p>
+                <h4 className="font-semibold mb-2">
+                  AI Tutor's Answer
+                </h4>
+
+                <p className="whitespace-pre-wrap text-sm">
+                  {aiAnswer}
+                </p>
               </div>
             )}
           </div>
+
           {/* Action Footer */}
           {enrollment && activeLesson && (
             <div className="absolute bottom-0 left-0 right-0 p-4 bg-background border-t border-border flex justify-between items-center shadow-lg">
@@ -638,9 +680,12 @@ export default function CoursePlayer() {
                 Lesson {activeLessonIndex + 1} of{" "}
                 {course.lessons.length}
               </div>
-              <button 
+
+              <button
                 onClick={handleMarkComplete}
-                disabled={isCurrentCompleted || isMarkingComplete}
+                disabled={
+                  isCurrentCompleted || isMarkingComplete
+                }
                 className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-medium transition-all ${
                   isCurrentCompleted
                     ? "bg-green-500/10 text-green-500 border border-green-500/20 cursor-default"
@@ -660,6 +705,7 @@ export default function CoursePlayer() {
             </div>
           )}
         </div>
+
         {/* Right: Sidebar Syllabus */}
         <div className="w-full lg:w-[350px] border-l border-border bg-muted/5 flex flex-col shrink-0 h-full">
           {course?.instructor?.name ? (
@@ -691,11 +737,14 @@ export default function CoursePlayer() {
                   state={tutorState}
                   mouthLevel={volume}
                   fallbackAnimation={useFallbackAnimation}
-                  name={enrollment?.mentor || "Virtual Mentor"}
+                  name={
+                    enrollment?.mentor || "Virtual Mentor"
+                  }
                 />
               </div>
             </div>
           ) : null}
+
           <div className="p-5 border-b border-border shrink-0">
             <h3 className="font-display font-bold text-lg mb-1">
               Course Content
@@ -705,59 +754,71 @@ export default function CoursePlayer() {
               {course.lessons.length} lessons
             </p>
           </div>
+
           <div className="flex-1 overflow-y-auto p-3 space-y-2">
             {course.lessons.length === 0 ? (
               <div className="text-center p-6 text-sm text-muted-foreground">
                 No lessons available yet.
               </div>
             ) : (
-              course.lessons.map((lesson: any, i: number) => {
-                const isActive = activeLessonIndex === i;
-                const isCompleted = completedLessonIds.has(lesson.id);
-                return (
-                  <button
-                    key={lesson.id}
-                    onClick={() => setActiveLessonIndex(i)}
-                    className={`w-full flex items-start gap-3 p-3 rounded-lg text-left transition-colors ${
-                      isActive
-                        ? "bg-primary/10 border border-primary/30"
-                        : "hover:bg-muted/40 border border-transparent"
-                    }`}
-                  >
-                    <div className="mt-0.5 shrink-0">
-                      {isCompleted ? (
-                        <CheckCircle className="w-4 h-4 text-green-500" />
-                      ) : isActive ? (
-                        <PlayCircle className="w-4 h-4 text-primary" />
-                      ) : (
-                        <CheckCircle className="w-4 h-4 text-muted-foreground/30" />
-                      )}
-                    </div>
+              course.lessons.map(
+                (lesson: any, i: number) => {
+                  const isActive =
+                    activeLessonIndex === i;
 
-                    <div className="flex-1 min-w-0">
-                      <p
-                        className={`text-sm font-medium leading-tight mb-1 ${
-                          isActive
-                            ? "text-primary"
-                            : isCompleted
-                            ? "text-foreground"
-                            : "text-muted-foreground"
-                        }`}
-                      >
-                        {lesson.order}. {lesson.title}
-                      </p>
+                  const isCompleted =
+                    completedLessonIds.has(lesson.id);
 
-                      <p className="text-xs text-muted-foreground line-clamp-1">
-                        {lesson.videoUrl ? "Video" : "Article"}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })
+                  return (
+                    <button
+                      key={lesson.id}
+                      onClick={() =>
+                        setActiveLessonIndex(i)
+                      }
+                      className={`w-full flex items-start gap-3 p-3 rounded-lg text-left transition-colors ${
+                        isActive
+                          ? "bg-primary/10 border border-primary/30"
+                          : "hover:bg-muted/40 border border-transparent"
+                      }`}
+                    >
+                      <div className="mt-0.5 shrink-0">
+                        {isCompleted ? (
+                          <CheckCircle className="w-4 h-4 text-green-500" />
+                        ) : isActive ? (
+                          <PlayCircle className="w-4 h-4 text-primary" />
+                        ) : (
+                          <CheckCircle className="w-4 h-4 text-muted-foreground/30" />
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <p
+                          className={`text-sm font-medium leading-tight mb-1 ${
+                            isActive
+                              ? "text-primary"
+                              : isCompleted
+                              ? "text-foreground"
+                              : "text-muted-foreground"
+                          }`}
+                        >
+                          {lesson.order}. {lesson.title}
+                        </p>
+
+                        <p className="text-xs text-muted-foreground line-clamp-1">
+                          {lesson.videoUrl
+                            ? "Video"
+                            : "Article"}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                }
+              )
             )}
           </div>
         </div>
-        <AITutorDock />
+
+        <AITutorDock courseId={id || ""} />
       </div>
     </div>
   );
