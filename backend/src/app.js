@@ -8,11 +8,7 @@ const pinoHttp = require("pino-http");
 const path = require("path");
 
 const logger = require("./utils/logger");
- const redactUrl = require("./utils/redactUrl");
-const httpLogOptions = {
-  logger,
-  serializers: { req: redactUrl.redactRequest },
-};
+const { createPinoHttpOptions } = require("./utils/redactUrl");
 const { errorHandler } = require("./middlewares/error.middleware");
 const redisClient = require("./services/redis.service");
 const { prisma } = require("./config/db");
@@ -43,7 +39,7 @@ app.use(compression());
 // HTTP Request Logging
 // ============================================================
 
-app.use(pinoHttp(httpLogOptions));
+app.use(pinoHttp(createPinoHttpOptions(logger)));
 
 // ============================================================
 // Security
@@ -103,7 +99,7 @@ app.use(
 );
 
 app.use(compression());
-app.use(pinoHttp(httpLogOptions));
+app.use(pinoHttp(createPinoHttpOptions(logger)));
 
 app.use(
   helmet({
