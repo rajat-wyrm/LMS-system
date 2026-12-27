@@ -19,12 +19,7 @@ import { courseApi } from "@/api/course.api";
 import { useAuth } from "@/store/AuthContext";
 import { toast } from "sonner";
 
-import { getSyncQueue, saveSyncQueue, clearSyncQueue, mergeLocalAndServerEnrollment } from "@/utils/progressSync";
 import AITutorDock from "@/components/tutor/AITutorDock";
-export default function CoursePlayer() {
-  const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
-
 import useAudioAnalyser from "@/hooks/useAudioAnalyser";
 import TutorAvatar from "@/components/tutor/TutorAvatar";
 
@@ -56,12 +51,6 @@ export default function CoursePlayer() {
   const [activeLessonIndex, setActiveLessonIndex] = useState(0);
 
   // To check if they are actually enrolled
-  const [isEnrolled, setIsEnrolled] = useState(false);
-  // Sync state
-  const [syncStatus, setSyncStatus] = useState<'synced' | 'syncing' | 'offline'>(
-    navigator.onLine ? 'synced' : 'offline'
-  );
-
   const [isEnrolled, setIsEnrolled] = useState(false);
 
   const [syncStatus, setSyncStatus] = useState<
@@ -95,9 +84,6 @@ export default function CoursePlayer() {
       setSyncStatus("synced");
       return;
     }
-
-    setSyncStatus('syncing');
-
 
     setSyncStatus("syncing");
 
@@ -150,11 +136,6 @@ export default function CoursePlayer() {
 
       // Conflict Resolution: merge local unsynced pending changes
       const queue = getSyncQueue(id);
-      const count = lessonsCount || course?.lessons?.length || 0;
-      const merged = mergeLocalAndServerEnrollment(fetched, queue, count);
-
-
-      const queue = getSyncQueue(id);
 
       const count =
         lessonsCount || course?.lessons?.length || 0;
@@ -201,11 +182,6 @@ export default function CoursePlayer() {
         setIsLoading(false);
       }
     };
-    if (id) fetchData();
-  }, [id, user]);
-  // Sync listeners
-
-
     if (id) fetchData();
   }, [id, user]);
 

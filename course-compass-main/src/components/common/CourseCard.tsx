@@ -1,6 +1,8 @@
-import { Link } from "react-router-dom";
-import { Star, Users, School, TrendingUp, Clock, BookOpen } from "lucide-react";
-import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { wishlistApi } from "@/api/wishlist.api";
+import { useAuth } from "@/store/AuthContext";
+import { Star, Users, School, TrendingUp, Clock, BookOpen, Heart } from "lucide-react";
+import { useState, useEffect } from "react";
 import type { CourseData } from "@/api/course.api";
 import { getCourseImageUrl } from "@/utils/courseImage";
 
@@ -23,6 +25,43 @@ const Stat = ({ icon: Icon, label, value, accent }: any) => (
 
 export const CourseCard = ({ course, index = 0 }: { course: CourseData; index?: number }) => {
   const [imgError, setImgError] = useState(false);
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const [isWishlisted, setIsWishlisted] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!isAuthenticated || !course.id) {
+      setIsWishlisted(false);
+      return;
+    }
+    wishlistApi.getWishlistIds().then((ids) => {
+      if (active) setIsWishlisted(ids.has(course.id!));
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, course.id]);
+
+  const handleWishlist = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isAuthenticated) {
+      navigate("/login");
+      return;
+    }
+    try {
+      if (isWishlisted) {
+        await wishlistApi.removeFromWishlist(course.id!);
+        setIsWishlisted(false);
+      } else {
+        await wishlistApi.addToWishlist(course.id!);
+        setIsWishlisted(true);
+      }
+    } catch (error) {
+      console.error("Wishlist error:", error);
+    }
+  };
   const lvl = levelStyles[course.level] || levelStyles.Beginner;
   const thumbnail = !imgError ? getCourseImageUrl(course.thumbnail) : getCourseImageUrl(undefined);
 
@@ -51,6 +90,15 @@ export const CourseCard = ({ course, index = 0 }: { course: CourseData; index?: 
           <span className="absolute top-3 left-3 text-[10px] font-bold px-2.5 py-1 rounded-full border bg-black/40 backdrop-blur-md border-white/10 text-white shadow-sm">
             {course.category}
           </span>
+          <button
+  onClick={handleWishlist}
+  className="absolute top-3 right-16 z-10 p-2 rounded-full bg-black/40 backdrop-blur-md border border-white/10 text-white hover:text-red-500"
+>
+  <Heart
+    size={16}
+    className={isWishlisted ? "fill-red-500 text-red-500" : ""}
+  />
+</button>
           <div className="absolute top-3 right-3 flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full border bg-black/40 backdrop-blur-md border-white/10 text-white shadow-sm">
             <Clock size={12} className="text-primary" />
             {course.duration}

@@ -3,6 +3,7 @@ import { GraduationCap, Menu, X, LayoutGrid, Shield, MoonStar, Sun } from "lucid
 import { useState } from "react";
 import { useAuth } from "@/store/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
+import { NotificationBell } from "@/components/components/notifications/NotificationBell";
 
 const links = [
   { to: "/", label: "Home" },
@@ -75,37 +76,41 @@ export const Navbar = () => {
           )}
         </nav>
 
-        <div className="hidden md:flex items-center gap-3">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background/70 text-foreground transition-colors hover:border-primary hover:text-primary"
-            aria-label="Toggle dark mode"
-          >
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <MoonStar className="h-4 w-4" />}
-          </button>
-          {isAuthenticated && user ? (
-            <div className="flex items-center gap-4">
-              <NavLink to="/profile" className="text-sm font-medium hover:text-primary transition-colors">
-                Hi, {user.name.split(" ")[0]}
-              </NavLink>
-              <button onClick={handleLogout} className="text-sm text-muted-foreground hover:text-foreground">Logout</button>
-            </div>
-          ) : (
-            <>
-              <NavLink to="/login" className="text-sm font-medium hover:text-primary transition-colors">
-                Sign In
-              </NavLink>
-              <NavLink to="/register" className="btn-primary !py-2 !px-4 text-sm">
-                Get Started
-              </NavLink>
-            </>
-          )}
-        </div>
+        <div className="flex items-center gap-3">
+          {isAuthenticated && user && <NotificationBell />}
 
-        <button className="md:hidden text-foreground" onClick={() => setOpen(!open)} aria-label="Menu">
-          {open ? <X /> : <Menu />}
-        </button>
+          <div className="hidden md:flex items-center gap-3">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background/70 text-foreground transition-colors hover:border-primary hover:text-primary"
+              aria-label="Toggle dark mode"
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <MoonStar className="h-4 w-4" />}
+            </button>
+            {isAuthenticated && user ? (
+              <div className="flex items-center gap-4">
+                <NavLink to="/profile" className="text-sm font-medium hover:text-primary transition-colors">
+                  Hi, {user.name.split(" ")[0]}
+                </NavLink>
+                <button onClick={handleLogout} className="text-sm text-muted-foreground hover:text-foreground">Logout</button>
+              </div>
+            ) : (
+              <>
+                <NavLink to="/login" className="text-sm font-medium hover:text-primary transition-colors">
+                  Sign In
+                </NavLink>
+                <NavLink to="/register" className="btn-primary !py-2 !px-4 text-sm">
+                  Get Started
+                </NavLink>
+              </>
+            )}
+          </div>
+
+          <button className="md:hidden text-foreground" onClick={() => setOpen(!open)} aria-label="Menu">
+            {open ? <X /> : <Menu />}
+          </button>
+        </div>
       </div>
 
       {open && (
@@ -183,4 +188,3 @@ export const Navbar = () => {
     </header>
   );
 };
-

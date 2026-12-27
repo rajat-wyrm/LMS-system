@@ -16,7 +16,8 @@ const normalizeStudent = (user) => ({
   progress: Number(user.progress || 0),
   status: user.status === 'approved' ? 'Active' : user.status === 'pending' ? 'Pending' : user.status === 'suspended' ? 'Suspended' : 'Inactive',
   joinedDate: user.createdAt ? new Date(user.createdAt).toISOString().slice(0, 10) : '',
-  certificates: Number(user.certificates || 0),
+  certificates: Number(user.certificates ?? 0),
+  streak: user.streak ?? null,
   enrollmentsCount: Number(user.enrollmentsCount || 0),
 });
 

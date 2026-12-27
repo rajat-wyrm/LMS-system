@@ -38,7 +38,7 @@ const options = {
     ],
   },
   // Look for swagger JSDoc comments in these files
-  apis: ['./src/routes/v1/*.js', './src/controllers/*.js', './src/analytics/*.js'],
+  apis: ['./src/routes/v1/*.js', './src/controllers/*.js', './src/analytics/*.js', './src/notification.routes.js'],
 };
 
 const swaggerSpec = swaggerJsdoc(options);

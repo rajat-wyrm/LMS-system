@@ -173,6 +173,21 @@ exports.completeLesson = async (req, res, next) => {
       });
     }
 
+    // Record daily learning activity
+    await prisma.learningActivity.upsert({
+      where: {
+        userId_activityDate: {
+          userId,
+          activityDate: new Date(new Date().toISOString().split('T')[0])
+        }
+      },
+      update: {},
+      create: {
+        userId,
+        activityDate: new Date(new Date().toISOString().split('T')[0])
+      }
+    });
+
     res.status(200).json({ success: true, data: {} });
   } catch (error) {
     next(error);
@@ -284,17 +299,7 @@ exports.updateEnrollmentMentor = async (req, res, next) => {
     next(error);
   }
 };
-```js
-const notificationService = require("../services/notification.service");
-// ...
-await notificationService.createNotification({
-  userId: course.instructorId,
-  title: "New enrollment",
-  message: `${req.user.name} just enrolled in "${course.title}".`,
-  category: "COURSE",
-  link: `/portal/courses/${course.id}`,
-});
-```
+
 
 // @desc    Sync progress and playback positions (offline-first sync)
 // @route   PUT /api/enrollments/:courseId/sync
@@ -386,6 +391,23 @@ exports.syncProgress = async (req, res, next) => {
         },
         include: {
           completedLessons: true
+        }
+      });
+    }
+
+    // Record daily learning activity
+    if (newToConnect.length > 0) {
+      await prisma.learningActivity.upsert({
+        where: {
+          userId_activityDate: {
+            userId,
+            activityDate: new Date(new Date().toISOString().split('T')[0])
+          }
+        },
+        update: {},
+        create: {
+          userId,
+          activityDate: new Date(new Date().toISOString().split('T')[0])
         }
       });
     }

@@ -1,5 +1,7 @@
-const notificationService = require('../services/notification.service');
-const AppError = require('../utils/AppError');
+const notificationService = require('./notification.service');
+const AppError = require('./utils/AppError');
+
+const VALID_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 
 // @desc    Get paginated notifications for the logged-in user
 // @route   GET /api/v1/notifications
@@ -36,7 +38,13 @@ exports.getUnreadCount = async (req, res, next) => {
 // @access  Private
 exports.markRead = async (req, res, next) => {
   try {
-    const updated = await notificationService.markAsRead(req.user.id, req.params.id);
+    const rawId = req.params?.id;
+    const notificationId = typeof rawId === 'string' ? rawId.trim() : '';
+    if (!notificationId || notificationId.length > 128 || !VALID_ID_REGEX.test(notificationId)) {
+      return next(new AppError('Invalid notification ID', 400, 'VALIDATION_ERROR'));
+    }
+
+    const updated = await notificationService.markAsRead(req.user.id, notificationId);
     if (!updated) {
       return next(new AppError('Notification not found', 404, 'RESOURCE_NOT_FOUND'));
     }
@@ -63,15 +71,66 @@ exports.markAllRead = async (req, res, next) => {
 // @access  Private/Admin
 exports.broadcastNotification = async (req, res, next) => {
   try {
-    const { title, message, category, link, roles } = req.body;
+    const { title, message, category, link, roles } = req.body || {};
 
-    if (!title || !String(title).trim() || !message || !String(message).trim()) {
+    if (typeof title !== 'string' || !title.trim() || typeof message !== 'string' || !message.trim()) {
       return next(new AppError('Title and message are required', 400, 'VALIDATION_ERROR'));
+    }
+
+    const trimmedTitle = title.trim();
+    const trimmedMessage = message.trim();
+
+    if (trimmedTitle.length > 200 || trimmedMessage.length > 2000) {
+      return next(
+        new AppError(
+          'Title must be at most 200 characters and message at most 2000 characters',
+          400,
+          'VALIDATION_ERROR'
+        )
+      );
+    }
+
+    if (category !== undefined && category !== null && category !== '') {
+      if (
+        typeof category !== 'string' ||
+        !notificationService.NOTIFICATION_CATEGORIES.includes(category)
+      ) {
+        return next(
+          new AppError(
+            `Invalid category. Allowed values are: ${notificationService.NOTIFICATION_CATEGORIES.join(', ')}`,
+            400,
+            'VALIDATION_ERROR'
+          )
+        );
+      }
+    }
+
+    let normalizedLink;
+    if (link !== undefined && link !== null && link !== '') {
+      if (typeof link !== 'string') {
+        return next(new AppError('Link must be a string', 400, 'VALIDATION_ERROR'));
+      }
+      const trimmedLink = link.trim();
+      if (trimmedLink) {
+        const isSafeLink =
+          trimmedLink.startsWith('/') ||
+          trimmedLink.startsWith('http://') ||
+          trimmedLink.startsWith('https://');
+        if (!isSafeLink) {
+          return next(
+            new AppError('Link must be a relative path or an http(s) URL', 400, 'VALIDATION_ERROR')
+          );
+        }
+        normalizedLink = trimmedLink;
+      }
     }
 
     const allowedRoles = ['user', 'instructor', 'admin'];
     if (roles !== undefined) {
-      if (!Array.isArray(roles) || roles.some((r) => !allowedRoles.includes(r))) {
+      if (
+        !Array.isArray(roles) ||
+        roles.some((r) => typeof r !== 'string' || !allowedRoles.includes(r))
+      ) {
         return next(
           new AppError(
             `Invalid roles. Allowed values are: ${allowedRoles.join(', ')}`,
@@ -83,10 +142,10 @@ exports.broadcastNotification = async (req, res, next) => {
     }
 
     const result = await notificationService.createBroadcast({
-      title: title.trim(),
-      message: message.trim(),
-      category,
-      link,
+      title: trimmedTitle,
+      message: trimmedMessage,
+      category: category || undefined,
+      link: normalizedLink,
       roles,
     });
 

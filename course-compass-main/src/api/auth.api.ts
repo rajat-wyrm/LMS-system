@@ -12,6 +12,7 @@ export interface LoginData {
   password: string;
 }
 
+
 export interface AuthResponse {
   success: boolean;
   token: string;
@@ -20,11 +21,13 @@ export interface AuthResponse {
     name: string;
     email: string;
     role: string;
-    bio?: string;
+    bio?: string | null;
+    avatar?: string | null;
   };
   pending?: boolean;
   message?: string;
 }
+
 
 export const authApi = {
   register: (data: RegisterData) =>
