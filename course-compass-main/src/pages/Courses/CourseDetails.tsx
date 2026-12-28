@@ -503,7 +503,7 @@ const CourseDetails = () => {
                 )}
               </div>
             )}
-            {tab === "Timeline" && (
+            {tab === "Timeline" && canViewTimeline && (
               <div className="space-y-6">
                 {timelineLoading ? (
                   <div className="flex justify-center py-8">

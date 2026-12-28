@@ -87,8 +87,13 @@ const ManageCourse = () => {
   const [deleteCourseLoading, setDeleteCourseLoading] = useState(false);
   const [showCourseDeleteModal, setShowCourseDeleteModal] = useState(false);
 
+  const isAdmin = user?.role === "admin";
+  const isCourseOwner =
+    user?.role === "instructor" && course?.instructor?.id === user.id;
+  const canViewTimeline = isAdmin || isCourseOwner;
+
   useEffect(() => {
-    if (tab === "timeline" && id) {
+    if (tab === "timeline" && id && canViewTimeline) {
       setTimelineLoading(true);
       courseApi.getCourseTimeline(id)
         .then((res) => {
@@ -101,7 +106,7 @@ const ManageCourse = () => {
           setTimelineLoading(false);
         });
     }
-  }, [tab, id]);
+  }, [tab, id, canViewTimeline]);
 
   // ── Guard ──────────────────────────────────────────────────────────────────
 
@@ -113,6 +118,12 @@ const ManageCourse = () => {
     try {
       const res = await courseApi.getCourseById(id);
       const c: CourseDetail = res.data.data;
+
+      if (user?.role === "instructor" && c.instructor?.id !== user.id) {
+        setNotFound(true);
+        return;
+      }
+
       setCourse(c);
       setEditForm({
         title: c.title, description: c.description, category: c.category,
@@ -133,6 +144,7 @@ const ManageCourse = () => {
   // ── Save course edits ──────────────────────────────────────────────────────
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAdmin) return;
     if (!editForm.title || !editForm.description) {
       toast({ title: "Title and description are required.", variant: "destructive" }); return;
     }
@@ -151,6 +163,7 @@ const ManageCourse = () => {
   // ── Add lesson ─────────────────────────────────────────────────────────────
   const handleAddLesson = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAdmin) return;
     if (!lessonForm.title || !lessonForm.content) {
       toast({ title: "Title and content are required.", variant: "destructive" }); return;
     }
@@ -177,6 +190,7 @@ const ManageCourse = () => {
   if (user?.role !== "admin" && user?.role !== "instructor") return <Navigate to="/" replace />;
 
   const handleDeleteCourse = async () => {
+    if (!isAdmin) return;
     setDeleteCourseLoading(true);
     try {
       await courseApi.deleteCourse(id!);
@@ -192,7 +206,7 @@ const ManageCourse = () => {
 
   // ── Delete lesson ──────────────────────────────────────────────────────────
   const handleDeleteLesson = async () => {
-    if (!deleteLesson) return;
+    if (!isAdmin || !deleteLesson) return;
     setDeleteLessonLoading(true);
     try {
       await courseApi.deleteLesson(id!, deleteLesson.id);
@@ -207,6 +221,7 @@ const ManageCourse = () => {
   };
 
   const handleGenerateAI = async () => {
+    if (!isAdmin) return;
     setGeneratingAI(true);
     try {
       await courseApi.generateLessonsAI(id!);
@@ -265,7 +280,7 @@ const ManageCourse = () => {
           { key: "details", icon: Edit2,    label: "Edit Details"    },
           { key: "lessons", icon: BookOpen, label: `Lessons (${sortedLessons.length})` },
           { key: "timeline", icon: History, label: "Activity Timeline" },
-        ] as const).map((t) => (
+        ] as const).filter((t) => t.key !== "timeline" || canViewTimeline).map((t) => (
           <button key={t.key} onClick={() => setTab(t.key)}
             className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
               tab === t.key ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
@@ -281,21 +296,21 @@ const ManageCourse = () => {
           <div className="grid md:grid-cols-2 gap-6">
             <div className="md:col-span-2 space-y-1.5">
               <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Course Title</label>
-              <input value={editForm.title} onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))}
+              <input disabled={!isAdmin} value={editForm.title} onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))}
                 placeholder="e.g. Complete Python Bootcamp"
                 className="w-full bg-muted/40 border border-border rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all" />
             </div>
 
             <div className="md:col-span-2 space-y-1.5">
               <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Description</label>
-              <textarea value={editForm.description} onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
+              <textarea disabled={!isAdmin} value={editForm.description} onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
                 rows={4} placeholder="What will students learn?"
                 className="w-full bg-muted/40 border border-border rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-none" />
             </div>
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Category</label>
-              <select value={editForm.category} onChange={(e) => setEditForm((f) => ({ ...f, category: e.target.value }))}
+              <select disabled={!isAdmin} value={editForm.category} onChange={(e) => setEditForm((f) => ({ ...f, category: e.target.value }))}
                 className="w-full bg-muted/40 border border-border rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all">
                 {categories.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
@@ -303,7 +318,7 @@ const ManageCourse = () => {
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Difficulty Level</label>
-              <select value={editForm.level} onChange={(e) => setEditForm((f) => ({ ...f, level: e.target.value }))}
+              <select disabled={!isAdmin} value={editForm.level} onChange={(e) => setEditForm((f) => ({ ...f, level: e.target.value }))}
                 className="w-full bg-muted/40 border border-border rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all">
                 {levels.map((l) => <option key={l} value={l}>{l}</option>)}
               </select>
@@ -311,7 +326,7 @@ const ManageCourse = () => {
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Thumbnail URL</label>
-              <input value={editForm.thumbnail} onChange={(e) => { setEditForm((f) => ({ ...f, thumbnail: e.target.value })); setThumbError(false); }}
+              <input disabled={!isAdmin} value={editForm.thumbnail} onChange={(e) => { setEditForm((f) => ({ ...f, thumbnail: e.target.value })); setThumbError(false); }}
                 placeholder="https://example.com/image.jpg"
                 className="w-full bg-muted/40 border border-border rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all" />
             </div>
@@ -332,16 +347,16 @@ const ManageCourse = () => {
           </div>
 
                 <div className="flex items-center gap-3">
-                  <button type="button" onClick={() => setShowCourseDeleteModal(true)} className="btn-outline px-4 py-2 text-sm text-destructive border-destructive/30 hover:bg-destructive/10">
+                  {isAdmin && (<button type="button" onClick={() => setShowCourseDeleteModal(true)} className="btn-outline px-4 py-2 text-sm text-destructive border-destructive/30 hover:bg-destructive/10">
                     <Trash2 className="w-4 h-4 mr-2 inline" /> Delete Course
-                  </button>
+                  </button>)}
                   <button type="button" onClick={() => navigate("/portal")} className="btn-outline px-4 py-2 text-sm">
                     Cancel
                   </button>
-                  <button type="submit" disabled={saveLoading} className="btn-primary px-6 py-2 text-sm flex items-center gap-2">
+                  {isAdmin && (<button type="submit" disabled={saveLoading} className="btn-primary px-6 py-2 text-sm flex items-center gap-2">
                     {saveLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                     Save Changes
-                  </button>
+                  </button>)}
                 </div>
         </form>
       )}
@@ -361,6 +376,7 @@ const ManageCourse = () => {
               <div className="py-16 text-center px-6">
                 <Film className="w-12 h-12 mx-auto text-muted-foreground/30 mb-3" />
                 <p className="text-muted-foreground text-sm mb-4">No lessons yet.</p>
+                {isAdmin && (
                 <button
                   type="button"
                   onClick={handleGenerateAI}
@@ -373,8 +389,8 @@ const ManageCourse = () => {
                     <Sparkles className="w-4 h-4 text-white fill-white/20" />
                   )}
                   Generate Syllabus with AI
-                </button>
-                <p className="text-xs text-muted-foreground mt-2">Or use the form on the right to manually build your course outline.</p>
+                </button>)}
+                {isAdmin && <p className="text-xs text-muted-foreground mt-2">Or use the form on the right to manually build your course outline.</p>}
               </div>
             ) : (
               sortedLessons.map((l) => (
@@ -393,16 +409,17 @@ const ManageCourse = () => {
                       </a>
                     )}
                   </div>
+                  {isAdmin && (
                   <button onClick={() => setDeleteLesson(l)}
                     className="opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg flex items-center justify-center hover:bg-destructive/20 text-destructive transition-all shrink-0 mt-0.5">
                     <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  </button>)}
                 </div>
               ))
             )}
           </div>
 
-          {/* Add lesson form */}
+          {isAdmin && (
           <div className="glass-card p-6 border border-border/50 lg:sticky lg:top-20">
             <div className="flex items-center gap-3 mb-5">
               <div className="w-9 h-9 rounded-xl bg-secondary/20 flex items-center justify-center">
@@ -456,23 +473,24 @@ const ManageCourse = () => {
               </button>
             </form>
           </div>
+          )}
         </div>
       )}
 
       {/* Delete lesson modal */}
-      {deleteLesson && (
+      {isAdmin && deleteLesson && (
         <ConfirmModal label={deleteLesson.title} onConfirm={handleDeleteLesson}
           onCancel={() => setDeleteLesson(null)} loading={deleteLessonLoading} />
       )}
 
       {/* Delete course modal */}
-      {showCourseDeleteModal && (
+      {isAdmin && showCourseDeleteModal && (
         <ConfirmModal label={course.title} onConfirm={handleDeleteCourse}
           onCancel={() => setShowCourseDeleteModal(false)} loading={deleteCourseLoading} />
       )}
 
       {/* ── Activity Timeline Tab ── */}
-      {tab === "timeline" && (
+      {tab === "timeline" && canViewTimeline && (
         <div className="glass-card p-8 border border-border/50 space-y-6">
           <div className="flex items-center justify-between mb-4">
             <div>

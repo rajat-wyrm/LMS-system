@@ -136,7 +136,7 @@ const InstructorPortal = () => {
       const filtered =
         user.role === "admin"
           ? all
-          : all; // Admin sees all by default in this view, though they can manage anything
+          : all.filter((course) => course.instructor?.id === user.id);
       setCourses(filtered);
       if (!lessonForm.courseId && filtered.length > 0) {
         setLessonForm((f) => ({ ...f, courseId: filtered[0].id }));

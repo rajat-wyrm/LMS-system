@@ -1,4 +1,4 @@
-﻿const { prisma } = require("../config/db");
+const { prisma } = require("../config/db");
 const { clearCache } = require("../middlewares/cache.middleware");
 const { logAdminAction } = require("../utils/auditLogger");
 
@@ -913,7 +913,7 @@ exports.completeLesson = async (req, res, next) => {
 
     // 4. Mark lesson as completed (connect is idempotent) and recalc progress
     const updatedEnrollment = await prisma.enrollment.update({
-      where: { userId_courseId: { userId, courseId } },
+      where: { id: enrollment.id },
       data: {
         completedLessons: {
           connect: { id: lessonId },
@@ -937,7 +937,7 @@ exports.completeLesson = async (req, res, next) => {
         : 0;
 
     const result = await prisma.enrollment.update({
-      where: { userId_courseId: { userId, courseId } },
+      where: { id: enrollment.id },
       data: {
         progress: newProgress,
         status: newProgress === 100 ? "completed" : "active",
