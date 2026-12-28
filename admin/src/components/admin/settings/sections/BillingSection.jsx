@@ -59,7 +59,7 @@ const BillingSection = ({ billing, onUpdate, accent }) => (
           </div>
         </div>
         <SettingsToggle
-          value={billing.autoRenew}
+          label="Auto-Renew" value={billing.autoRenew}
           onChange={(v) => onUpdate({ autoRenew: v })}
           accent="#10B981"
         />

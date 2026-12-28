@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { courseApi } from "@/api/course.api";
 import { useAuth } from "@/store/AuthContext";
+import { useDialogKeys } from "@/hooks/useDialogKeys";
 import { useToast } from "@/hooks/use-toast";
 import { getCourseImageUrl } from "@/utils/courseImage";
 
@@ -43,9 +44,11 @@ const ConfirmModal = ({
   onConfirm: () => void;
   onCancel: () => void;
   loading: boolean;
-}) => (
+}) => {
+  const ref = useDialogKeys(onCancel);
+  return (
   <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-    <div className="glass-card w-full max-w-sm mx-4 p-6 border border-destructive/30">
+    <div ref={ref} role="dialog" aria-modal="true" aria-label="Confirm delete" className="glass-card w-full max-w-sm mx-4 p-6 border border-destructive/30">
       <div className="flex items-center gap-3 mb-4">
         <div className="w-10 h-10 rounded-full bg-destructive/20 flex items-center justify-center">
           <AlertTriangle className="w-5 h-5 text-destructive" />
@@ -74,7 +77,8 @@ const ConfirmModal = ({
       </div>
     </div>
   </div>
-);
+  );
+};
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 const InstructorPortal = () => {

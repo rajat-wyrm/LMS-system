@@ -106,7 +106,7 @@ const AddStudentDrawer = ({ isOpen, onClose, onAdd, studentToEdit }) => {
                     : 'Enroll a new learner into the platform.'}
                 </p>
               </div>
-              <button
+              <button aria-label="Close"
                 onClick={onClose}
                 className="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center transition-all hover:rotate-90 duration-300 z-10"
               >

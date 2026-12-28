@@ -87,7 +87,7 @@ function TeacherDrawer({ isOpen, onClose, title, teacher, onSave }) {
             <div className="p-6 md:p-8">
               <div className="flex items-center justify-between mb-8">
                 <h2 className="text-2xl font-bold admin-text-primary">{title}</h2>
-                <button
+                <button aria-label="Close"
                   type="button"
                   onClick={onClose}
                   className="p-2 rounded-full admin-text-secondary hover:bg-[var(--admin-surface-hover)] transition-colors"

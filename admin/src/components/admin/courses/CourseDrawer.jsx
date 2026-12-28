@@ -338,7 +338,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
                   </p>
                 </div>
               </div>
-              <button
+              <button aria-label="Close"
                 onClick={onClose}
                 className="w-9 h-9 rounded-full bg-black/20 hover:bg-white/10 text-white flex items-center justify-center transition-all"
               >
@@ -552,7 +552,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
                           placeholder="Search instructors..."
                           className={`${inputCls} pl-11 pr-10`}
                         />
-                        <button
+                        <button aria-label="Search teachers"
                           type="button"
                           onClick={() => setIsTeacherDropdownOpen(!isTeacherDropdownOpen)}
                           className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"

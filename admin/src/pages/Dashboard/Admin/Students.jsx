@@ -63,7 +63,7 @@ const Students = () => {
           <MdSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={18} />
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search students, email, or course..." className="w-full rounded-xl py-2.5 pl-10 pr-4 text-sm border border-border bg-input" />
         </div>
-        <button type="button" onClick={loadStudents} className="p-2.5 rounded-xl border border-border" title="Refresh students"><MdRefresh className={loading ? 'animate-spin' : ''} /></button>
+        <button aria-label="Refresh students" type="button" onClick={loadStudents} className="p-2.5 rounded-xl border border-border" title="Refresh students"><MdRefresh className={loading ? 'animate-spin' : ''} /></button>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <StudentTable students={visibleStudents} onViewProfile={() => {}} onNotify={() => {}} onEdit={() => {}} onDelete={() => {}} hasFilters={Boolean(query)} onClearFilters={() => setQuery('')} />

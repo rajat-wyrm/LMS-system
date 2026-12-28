@@ -232,7 +232,7 @@ const Users = () => {
                           >
                             {isBlocked ? <MdCheckCircle size={20} /> : <MdBlock size={20} />}
                           </button>
-                          <button
+                          <button aria-label="Delete user"
                             onClick={() => handleDelete(user)}
                             disabled={isBusy}
                             className="p-2 rounded-xl text-destructive hover:bg-destructive/10 transition-all disabled:opacity-60 disabled:cursor-not-allowed"

@@ -75,7 +75,7 @@ const PlatformSection = ({ platform, onUpdate, accent }) => (
             </span>
           )}
           <SettingsToggle
-            value={platform.maintenanceMode}
+            label="Maintenance Mode" value={platform.maintenanceMode}
             onChange={(v) => onUpdate({ maintenanceMode: v })}
             accent="#F97316"
           />
@@ -87,7 +87,7 @@ const PlatformSection = ({ platform, onUpdate, accent }) => (
           <p className="text-xs admin-text-muted">New student sign-ups</p>
         </div>
         <SettingsToggle
-          value={platform.allowRegistrations}
+          label="Allow Registrations" value={platform.allowRegistrations}
           onChange={(v) => onUpdate({ allowRegistrations: v })}
           accent={accent}
         />
@@ -98,7 +98,7 @@ const PlatformSection = ({ platform, onUpdate, accent }) => (
           <p className="text-xs admin-text-muted">Required for new accounts</p>
         </div>
         <SettingsToggle
-          value={platform.requireEmailVerification}
+          label="Email Verification" value={platform.requireEmailVerification}
           onChange={(v) => onUpdate({ requireEmailVerification: v })}
           accent={accent}
         />

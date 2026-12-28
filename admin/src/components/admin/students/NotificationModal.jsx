@@ -43,7 +43,7 @@ const NotificationModal = ({ student, onClose }) => {
              </h2>
              <p className="text-blue-100 text-sm mt-1 relative z-10">To: <span className="font-semibold text-white">{student.name}</span></p>
            </div>
-           <button 
+           <button aria-label="Close" 
              onClick={onClose}
              className="w-8 h-8 rounded-full bg-black/20 hover:bg-black/40 text-white flex items-center justify-center transition-colors relative z-10"
            >

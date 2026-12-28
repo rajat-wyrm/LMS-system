@@ -39,7 +39,7 @@ const TeacherActionMenu = forwardRef(function TeacherActionMenu(
 
   return (
     <div ref={containerRef} className="relative" onClick={(e) => e.stopPropagation()}>
-      <button
+      <button aria-label="Teacher actions"
         ref={triggerRef}
         type="button"
         tabIndex={-1}

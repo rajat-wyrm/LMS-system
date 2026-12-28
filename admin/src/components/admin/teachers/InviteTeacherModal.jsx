@@ -61,7 +61,7 @@ const InviteTeacherModal = ({ isOpen, onClose }) => {
                 </div>
                 <h2 className="text-xl font-bold admin-text-primary">Invite Teacher</h2>
               </div>
-              <button
+              <button aria-label="Close"
                 type="button"
                 onClick={handleClose}
                 className="p-2 rounded-full admin-text-secondary hover:bg-[var(--admin-surface-hover)]"

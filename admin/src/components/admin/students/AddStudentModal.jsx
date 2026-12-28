@@ -100,7 +100,7 @@ const AddStudentModal = ({ onClose, onAdd, studentToEdit }) => {
                {isEditMode ? 'Update this learner\'s information on the platform.' : 'Enroll a new learner into the UpToSkills platform.'}
              </p>
            </div>
-           <button 
+           <button aria-label="Close" 
              onClick={onClose}
              className="w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all relative z-10 backdrop-blur-sm shadow-lg hover:rotate-90 duration-300"
            >

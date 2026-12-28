@@ -1,3 +1,4 @@
+import { useFocusTrap } from '../../../hooks/useFocusTrap';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -193,6 +194,7 @@ const DATE_PRESETS = ['Today', 'Last 7 Days', 'Last 30 Days', 'Last 3 Months', '
 
 function DateRangeModal({ onClose }) {
   const [selected, setSelected] = useState('Last 30 Days');
+  const panelRef = useFocusTrap(true, onClose);
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -201,6 +203,7 @@ function DateRangeModal({ onClose }) {
     >
       <motion.div
         initial={{ scale: 0.9, y: 16 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9 }}
+        ref={panelRef} role="dialog" aria-modal="true" aria-label="Date Range" tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="bg-card border border-border rounded-3xl w-full max-w-sm shadow-2xl p-6 font-body"
       >
@@ -243,6 +246,7 @@ function DateRangeModal({ onClose }) {
 ───────────────────────────────────────────── */
 function AiSummaryModal({ onClose }) {
   const [loading, setLoading] = useState(true);
+  const panelRef = useFocusTrap(true, onClose);
   useEffect(() => { const t = setTimeout(() => setLoading(false), 1800); return () => clearTimeout(t); }, []);
 
   return (
@@ -253,6 +257,7 @@ function AiSummaryModal({ onClose }) {
     >
       <motion.div
         initial={{ scale: 0.9, y: 16 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9 }}
+        ref={panelRef} role="dialog" aria-modal="true" aria-label="AI Summary" tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="bg-card border border-border rounded-3xl w-full max-w-lg shadow-2xl p-6 font-body"
       >
@@ -340,12 +345,14 @@ function Stars({ rating, size = 16 }) {
 
 function ReplyModal({ review, onClose, onSave }) {
   const [text, setText] = useState('');
+  const panelRef = useFocusTrap(Boolean(review), onClose);
   if (!review) return null;
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}
       className="fixed inset-0 bg-background/80 backdrop-blur-sm z-[200] flex items-center justify-center p-4"
     >
       <motion.div initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9 }}
+        ref={panelRef} role="dialog" aria-modal="true" aria-label="Reply to review" tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="bg-card border border-border rounded-3xl w-full max-w-lg shadow-2xl p-6 font-body"
       >
