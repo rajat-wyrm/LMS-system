@@ -121,9 +121,6 @@ const InstructorPortal = () => {
     if (tab === "analytics") fetchAnalytics();
   }, [tab, fetchAnalytics]);
   // ── Guard ──────────────────────────────────────────────────────────────────
-  if (user?.role !== "admin") {
-    return <Navigate to="/" replace />;
-  }
 
   // ── Fetch courses ──────────────────────────────────────────────────────────
   const fetchCourses = useCallback(async () => {
@@ -170,6 +167,11 @@ const InstructorPortal = () => {
   }, [user.id, user.role]);
 
   useEffect(() => { fetchCourses(); }, [fetchCourses]);
+
+  // Role guard after all React hooks
+  if (user?.role !== "admin" && user?.role !== "instructor") {
+    return <Navigate to="/" replace />;
+  }
 
   // ── Delete course ──────────────────────────────────────────────────────────
   const handleDelete = async () => {

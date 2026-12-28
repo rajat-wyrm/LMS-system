@@ -37,6 +37,10 @@ const CourseDetails = () => {
   const [error, setError] = useState(false);
   const [tab, setTab] = useState<Tab>("About");
 
+  const canViewTimeline =
+    user?.role === "admin" ||
+    (user?.role === "instructor" && course?.instructor?.id === user.id);
+
   // Enroll state
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [enrollLoading, setEnrollLoading] = useState(false);
@@ -52,7 +56,7 @@ const CourseDetails = () => {
 
   // Fetch timeline when Timeline tab is open
   useEffect(() => {
-    if (tab === "Timeline" && id && isAuthenticated) {
+    if (tab === "Timeline" && id && canViewTimeline) {
       setTimelineLoading(true);
       courseApi
         .getCourseTimeline(id)
@@ -70,7 +74,7 @@ const CourseDetails = () => {
           setTimelineLoading(false);
         });
     }
-  }, [tab, id, isAuthenticated]);
+  }, [tab, id, canViewTimeline]);
 
   // -------------------------------------------------------------------------
   // Fetch course
@@ -420,7 +424,13 @@ const CourseDetails = () => {
       <div className="container py-10">
         <div className="lg:max-w-3xl">
           <div className="flex gap-1 border-b border-border mb-8 overflow-x-auto">
-            {tabs.filter(t => (isEnrolled || t !== "Instructors") && (isAuthenticated || t !== "Timeline")).map((t) => (
+            {tabs
+              .filter(
+                (t) =>
+                  (isEnrolled || t !== "Instructors") &&
+                  (canViewTimeline || t !== "Timeline"),
+              )
+              .map((t) => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
