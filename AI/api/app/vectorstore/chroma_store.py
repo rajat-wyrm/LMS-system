@@ -106,6 +106,29 @@ class ChromaStore:
         
         return db.similarity_search_with_score(query_text, **search_kwargs)
 
+    def get_all_documents(self, notebook_id: str = None, course_id: str = None, source_names: list[str] = None):
+        """Return all stored Documents matching the isolated notebook/course filter."""
+        db = self.get_db()
+        filters = []
+        if notebook_id:
+            filters.append({"notebook_id": notebook_id})
+        if course_id:
+            filters.append({"course_id": course_id})
+        if not filters:
+            return []
+        if source_names and len(source_names) > 0:
+            if len(source_names) == 1:
+                filters.append({"source": source_names[0]})
+            else:
+                filters.append({"source": {"$in": source_names}})
+        filter_dict = {"$and": filters} if len(filters) > 1 else filters[0]
+        raw = db.get(where=filter_dict, include=["documents", "metadatas"])
+        docs = []
+        for text, meta in zip(raw.get("documents") or [], raw.get("metadatas") or []):
+            if text:
+                docs.append(Document(page_content=text, metadata=meta or {}))
+        return docs
+
     def delete_notebook_data(self, notebook_id: str):
         db = self.get_db()
         data = db.get(where={"notebook_id": notebook_id}, include=[])

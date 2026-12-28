@@ -34,7 +34,7 @@ exports.enrollInCourse = async (req, res, next) => {
       return res.status(400).json({ success: false, error: 'Instructor cannot enroll in their own course' });
     }
 
-    const { mentor } = req.body;
+    const { mentor } = req.body || {};
 
     const enrollment = await prisma.enrollment.create({
       data: {
@@ -271,7 +271,7 @@ exports.getEnrollmentByCourse = async (req, res, next) => {
 exports.updateEnrollmentMentor = async (req, res, next) => {
   try {
     const { courseId } = req.params;
-    const { mentor } = req.body;
+    const { mentor } = req.body || {};
     const userId = req.user.id;
 
     if (!mentor) {
@@ -308,7 +308,7 @@ exports.syncProgress = async (req, res, next) => {
   try {
     const { courseId } = req.params;
     const userId = req.user.id;
-    const { completedLessonIds, lastWatchedLessonId, lastWatchedAt, playbackPositions } = req.body;
+    const { completedLessonIds, lastWatchedLessonId, lastWatchedAt, playbackPositions } = req.body || {};
 
     // Check enrollment
     let enrollment = await prisma.enrollment.findUnique({

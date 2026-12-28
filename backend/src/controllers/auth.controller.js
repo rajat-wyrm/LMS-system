@@ -322,7 +322,10 @@ exports.forgotPassword = async (req, res, next) => {
         },
         '[Auth] Failed to send password reset email'
       );
-      // No early return: a failure must look the same as an unknown email
+      return res.status(503).json({
+        success: false,
+        error: 'Unable to send password reset email at this time. Please try again later.',
+      });
     }
 
     return res.status(200).json({

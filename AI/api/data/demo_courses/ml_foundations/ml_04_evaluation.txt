@@ -56,3 +56,12 @@ Balances the trade-off between precision and recall, especially in skewed class 
 5. ROC-AUC (Receiver Operating Characteristic - Area Under Curve):
 Plots the True Positive Rate (Recall) against the False Positive Rate (FPR = FP / (FP + TN)) across varying classification probability thresholds. An AUC of 1.0 represents a perfect classifier; 0.5 denotes random guessing.
 
+### DEEP_DIVE_CURRICULUM_V2
+Precision-Recall Tradeoff, ROC-AUC & Regression Metrics Deep Dive:
+- Confusion Matrix Components: True Positives (`TP`), True Negatives (`TN`), False Positives (`FP` Type I error), False Negatives (`FN` Type II error).
+- Precision vs Recall:
+  - Precision = `TP / (TP + FP)` — prioritize when false alarms are costly (spam filters).
+  - Recall (Sensitivity) = `TP / (TP + FN)` — prioritize when missing positives is dangerous (cancer screening, fraud).
+  - F1-Score = harmonic mean `2 * (Precision * Recall) / (Precision + Recall)` — balances both on imbalanced data.
+- ROC-AUC vs PR-AUC: ROC plots True Positive Rate vs False Positive Rate across all classification thresholds (`AUC = 1.0` perfect, `0.5` random guess). On heavily imbalanced classes, Precision-Recall AUC (`PR-AUC`) gives a more honest picture than ROC-AUC.
+- Regression Metrics: MAE is robust to outliers (linear penalty); RMSE squares errors so large errors hurt disproportionately; R-squared (`R^2`) measures proportion of target variance explained by the model.

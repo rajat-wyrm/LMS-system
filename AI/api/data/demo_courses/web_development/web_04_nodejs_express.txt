@@ -46,3 +46,7 @@ Express Request and Response Lifecycle:
   - res.json(data): Serializes a JavaScript object into a JSON response with 'Content-Type: application/json'.
   - res.send(body): Transmits plain text or HTML strings.
 
+### DEEP_DIVE_CURRICULUM_V2
+Node.js Event Loop Phases, Streams, Buffers & Clustering:
+- Libuv executes 6 phases per loop (`timers`, `pending callbacks`, `idle/prepare`, `poll`, `check` for `setImmediate`, `close callbacks`), draining `process.nextTick()` and `Promise` microtasks between transitions.
+- Streams (`Readable`, `Writable`, `Transform`, `.pipe()`) handle large video/file uploads chunk-by-chunk using binary `Buffer` instances with low memory usage.
