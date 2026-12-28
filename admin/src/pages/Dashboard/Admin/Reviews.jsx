@@ -208,7 +208,7 @@ function DateRangeModal({ onClose }) {
           <h3 className="text-base font-bold font-display text-foreground flex items-center gap-2">
             <MdDateRange size={18} className="text-primary" /> Date Range
           </h3>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
+          <button onClick={onClose} aria-label="Close" className="p-2 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
             <MdClose size={18} />
           </button>
         </div>
@@ -260,7 +260,7 @@ function AiSummaryModal({ onClose }) {
           <h3 className="text-base font-bold font-display text-foreground flex items-center gap-2">
             <MdAutoAwesome size={18} className="text-secondary" /> AI Summary
           </h3>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
+          <button onClick={onClose} aria-label="Close" className="p-2 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
             <MdClose size={18} />
           </button>
         </div>
@@ -351,7 +351,7 @@ function ReplyModal({ review, onClose, onSave }) {
       >
         <div className="flex items-center justify-between mb-5">
           <h3 className="text-lg font-bold font-display text-foreground">Reply to {review.student}</h3>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"><MdClose size={20} /></button>
+          <button onClick={onClose} aria-label="Close" className="p-2 rounded-full hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"><MdClose size={20} /></button>
         </div>
         <div className="bg-muted/40 border border-border rounded-2xl p-4 mb-5">
           <div className="flex items-center gap-2 mb-2"><Stars rating={review.rating} size={14} /><span className="text-xs text-muted-foreground">{review.date}</span></div>
