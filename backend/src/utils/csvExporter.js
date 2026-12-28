@@ -7,11 +7,23 @@
  */
 const escapeCSV = (val) => {
   if (val === null || val === undefined) return '';
+
   let str = String(val);
+
+  // Prevent spreadsheet formula injection in string values
+  if (
+    typeof val === 'string' &&
+    /^[\s]*[=+\-@]/.test(val)
+  ) {
+    str = "'" + str;
+  }
+
+  // Escape CSV special characters
   if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
     str = str.replace(/"/g, '""');
     return `"${str}"`;
   }
+
   return str;
 };
 
@@ -114,9 +126,10 @@ const generateProgressReport = (progressData) => {
 };
 
 module.exports = {
-  generateDashboardReport,
-  generateCourseReport,
-  generateUserReport,
-  generateEnrollmentReport,
-  generateProgressReport
+    escapeCSV,
+    generateDashboardReport,
+    generateCourseReport,
+    generateUserReport,
+    generateEnrollmentReport,
+    generateProgressReport
 };
