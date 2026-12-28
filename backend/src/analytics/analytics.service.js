@@ -200,6 +200,7 @@ const getAllCoursesReportData = async () => {
 
 const getAllUsersReportData = async () => {
   const users = await prisma.user.findMany({
+    where: { role: 'user' },
     select: USER_ANALYTICS_SELECT,
   });
 
