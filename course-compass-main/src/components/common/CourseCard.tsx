@@ -90,7 +90,7 @@ export const CourseCard = ({ course, index = 0 }: { course: CourseData; index?: 
           <span className="absolute top-3 left-3 text-[10px] font-bold px-2.5 py-1 rounded-full border bg-black/40 backdrop-blur-md border-white/10 text-white shadow-sm">
             {course.category}
           </span>
-          <button
+          <button aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
   onClick={handleWishlist}
   className="absolute top-3 right-16 z-10 p-2 rounded-full bg-black/40 backdrop-blur-md border border-white/10 text-white hover:text-red-500"
 >

@@ -87,7 +87,7 @@ const AdminLogin = () => {
       </button>
 
       <div className="max-w-md w-full mx-4 glass-card glass-card-hover p-8 rounded-2xl relative z-10">
-        <button
+        <button aria-label="Close"
           type="button"
           className="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-colors"
           onClick={handleClose}

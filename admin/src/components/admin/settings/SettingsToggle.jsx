@@ -1,10 +1,11 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 
-const SettingsToggle = ({ value, onChange, accent = '#3B82F6' }) => (
+const SettingsToggle = ({ value, onChange, accent = '#3B82F6', label }) => (
   <motion.button
     type="button"
     role="switch"
+    aria-label={label}
     aria-checked={value}
     onClick={() => onChange(!value)}
     whileTap={{ scale: 0.96 }}

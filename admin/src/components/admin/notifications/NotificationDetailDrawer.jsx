@@ -36,7 +36,7 @@ const NotificationDetailDrawer = ({
         <span className="text-xs font-semibold uppercase tracking-wider admin-text-muted">
           Details
         </span>
-        <button
+        <button aria-label="Close"
           type="button"
           onClick={onClose}
           className="rounded-lg p-1 admin-text-muted hover:bg-[var(--admin-surface-hover)]"

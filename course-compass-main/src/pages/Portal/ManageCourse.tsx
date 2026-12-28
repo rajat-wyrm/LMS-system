@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { courseApi } from "@/api/course.api";
 import { useAuth } from "@/store/AuthContext";
+import { useDialogKeys } from "@/hooks/useDialogKeys";
 import { useToast } from "@/hooks/use-toast";
 import { getCourseImageUrl } from "@/utils/courseImage";
 
@@ -25,9 +26,11 @@ interface CourseDetail {
 // ── Confirm delete modal ───────────────────────────────────────────────────────
 const ConfirmModal = ({ label, onConfirm, onCancel, loading }: {
   label: string; onConfirm: () => void; onCancel: () => void; loading: boolean;
-}) => (
+}) => {
+  const ref = useDialogKeys(onCancel);
+  return (
   <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-    <div className="glass-card w-full max-w-sm mx-4 p-6 border border-destructive/30">
+    <div ref={ref} role="dialog" aria-modal="true" aria-label="Confirm delete" className="glass-card w-full max-w-sm mx-4 p-6 border border-destructive/30">
       <div className="flex items-center gap-3 mb-4">
         <div className="w-10 h-10 rounded-full bg-destructive/20 flex items-center justify-center">
           <AlertTriangle className="w-5 h-5 text-destructive" />
@@ -49,7 +52,8 @@ const ConfirmModal = ({ label, onConfirm, onCancel, loading }: {
       </div>
     </div>
   </div>
-);
+  );
+};
 
 // ── Main ───────────────────────────────────────────────────────────────────────
 type PageTab = "details" | "lessons" | "timeline";
@@ -389,8 +393,8 @@ const ManageCourse = () => {
                       </a>
                     )}
                   </div>
-                  <button onClick={() => setDeleteLesson(l)}
-                    className="opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg flex items-center justify-center hover:bg-destructive/20 text-destructive transition-all shrink-0 mt-0.5">
+                  <button aria-label="Delete lesson" onClick={() => setDeleteLesson(l)}
+                    className="focus-visible:opacity-100 opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg flex items-center justify-center hover:bg-destructive/20 text-destructive transition-all shrink-0 mt-0.5">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>

@@ -34,7 +34,7 @@ const NotificationsSection = ({ notifPrefs, onToggle, accent }) => (
             <p className="text-xs admin-text-muted mt-0.5">{cat.description}</p>
           </div>
           <SettingsToggle
-            value={notifPrefs[cat.key]}
+            label={cat.label} value={notifPrefs[cat.key]}
             onChange={(v) => onToggle(cat.key, v)}
             accent={cat.color}
           />

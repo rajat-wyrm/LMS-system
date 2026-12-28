@@ -42,7 +42,7 @@ const StudentProfileDrawer = ({ isOpen, onClose, student }) => {
                 {/* Decorative circles */}
                 <div className="absolute -top-10 -right-10 w-40 h-40 bg-purple-500/20 rounded-full blur-3xl" />
                 <div className="absolute bottom-0 left-0 w-32 h-32 bg-blue-500/20 rounded-full blur-2xl" />
-                <button
+                <button aria-label="Close"
                   onClick={onClose}
                   className="absolute top-4 right-4 w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-white hover:bg-white/20 transition-colors z-10"
                 >

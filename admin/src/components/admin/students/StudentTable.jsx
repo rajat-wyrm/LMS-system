@@ -181,7 +181,7 @@ const StudentTable = ({
               className="w-full bg-[var(--admin-surface-raised)] border border-[var(--admin-border)] rounded-xl pl-9 pr-8 py-1.5 text-xs admin-text-primary focus:outline-none focus:border-[#3B82F6]"
             />
             {searchTerm && (
-              <button
+              <button aria-label="Clear search"
                 onClick={() => setSearchTerm('')}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
               >
@@ -351,7 +351,7 @@ const StudentTable = ({
                   <td className="py-4 px-5">{getStatusBadge(student.status)}</td>
 
                   <td className="py-4 px-5 text-right relative" onClick={(e) => e.stopPropagation()}>
-                    <button
+                    <button aria-label="Student actions"
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();

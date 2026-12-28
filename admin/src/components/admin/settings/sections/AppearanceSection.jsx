@@ -113,14 +113,14 @@ const AppearanceSection = ({
             <p className="text-sm font-semibold admin-text-primary">Compact Mode</p>
             <p className="text-xs admin-text-muted">Tighter spacing across the dashboard</p>
           </div>
-          <SettingsToggle value={compact} onChange={onCompactChange} accent={accent} />
+          <SettingsToggle label="Compact Mode" value={compact} onChange={onCompactChange} accent={accent} />
         </div>
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-semibold admin-text-primary">Animations</p>
             <p className="text-xs admin-text-muted">Motion and transition effects</p>
           </div>
-          <SettingsToggle value={animations} onChange={onAnimationsChange} accent={accent} />
+          <SettingsToggle label="Animations" value={animations} onChange={onAnimationsChange} accent={accent} />
         </div>
       </div>
     </div>

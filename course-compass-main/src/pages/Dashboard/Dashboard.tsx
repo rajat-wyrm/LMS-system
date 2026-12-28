@@ -113,10 +113,10 @@ const Dashboard = () => {
         <div className="flex items-center justify-between mb-6">
           <h2 className="font-display font-bold text-2xl">Continue Learning</h2>
           <div className="flex gap-2">
-            <button onClick={() => scroll(-1)} className="w-9 h-9 rounded-lg border border-border hover:border-primary hover:text-primary flex items-center justify-center transition-colors">
+            <button aria-label="Scroll left" onClick={() => scroll(-1)} className="w-9 h-9 rounded-lg border border-border hover:border-primary hover:text-primary flex items-center justify-center transition-colors">
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <button onClick={() => scroll(1)} className="w-9 h-9 rounded-lg border border-border hover:border-primary hover:text-primary flex items-center justify-center transition-colors">
+            <button aria-label="Scroll right" onClick={() => scroll(1)} className="w-9 h-9 rounded-lg border border-border hover:border-primary hover:text-primary flex items-center justify-center transition-colors">
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>

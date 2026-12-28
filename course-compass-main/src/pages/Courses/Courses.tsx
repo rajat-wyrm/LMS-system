@@ -91,7 +91,7 @@ const Courses = () => {
             className="w-full bg-card/50 backdrop-blur-md border border-border rounded-xl pl-12 pr-4 py-3.5 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/20 transition-all shadow-sm"
           />
         </div>
-        <button onClick={() => setShowFilters(!showFilters)} className="lg:hidden btn-outline-teal !px-4 !py-3.5">
+        <button aria-label="Show filters" onClick={() => setShowFilters(!showFilters)} className="lg:hidden btn-outline-teal !px-4 !py-3.5">
           <SlidersHorizontal className="w-5 h-5" />
         </button>
       </div>
