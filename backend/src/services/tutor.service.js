@@ -175,7 +175,7 @@ const getNotebookChats = async (notebookId) => {
  * @param {string} question
  * @returns {Promise<object>} { answer: string, sources: Array }
  */
-const postQuestionToChat = async (chatId, question) => {
+const postQuestionToChat = async (chatId, question, persona) => {
   const baseUrl = getAiServiceBaseUrl();
   const url = `${baseUrl}/chats/${encodeURIComponent(chatId)}/ask`;
 
@@ -184,7 +184,7 @@ const postQuestionToChat = async (chatId, question) => {
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ question }),
+    body: JSON.stringify(persona ? { question, persona } : { question }),
   });
 
   if (response.status === 404) {
@@ -227,7 +227,7 @@ const postQuestionToChat = async (chatId, question) => {
  * @param {string} params.userId
  * @returns {Promise<object>} Formatted response
  */
-const askTutor = async ({ courseId, question, chatId, userId }) => {
+const askTutor = async ({ courseId, question, chatId, persona, userId }) => {
   if (!userId || typeof userId !== 'string') {
     throw new AppError('User authentication required', 401, 'AUTHENTICATION_ERROR');
   }
@@ -269,7 +269,7 @@ const askTutor = async ({ courseId, question, chatId, userId }) => {
   }
 
   // 4. Forward question to the chat session
-  const result = await postQuestionToChat(targetChatId, question);
+  const result = await postQuestionToChat(targetChatId, question, persona);
 
   return {
     answer: result.answer || '',
@@ -280,10 +280,97 @@ const askTutor = async ({ courseId, question, chatId, userId }) => {
   };
 };
 
+const syncCourseContentToAI = async ({
+  courseId,
+  title,
+  description,
+  sourceName,
+  content,
+}) => {
+  if (!courseId || !content || !String(content).trim()) return { synced: false };
+
+  try {
+    const baseUrl = getAiServiceBaseUrl();
+    const response = await fetchWithTimeout(
+      `${baseUrl}/notebooks/sync-course-content`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          course_id: courseId,
+          title: title || null,
+          description: description || null,
+          source_name: sourceName || 'lesson.txt',
+          content: String(content).trim(),
+        }),
+      },
+      5000
+    );
+
+    if (!response.ok) {
+      return { synced: false, status: response.status };
+    }
+    return await response.json();
+  } catch {
+    return { synced: false };
+  }
+};
+
+const generateCourseQuiz = async ({ courseId, topic, numQuestions = 4 }) => {
+  const notebookId = resolveNotebookId(courseId);
+  const baseUrl = getAiServiceBaseUrl();
+  const response = await fetchWithTimeout(`${baseUrl}/notebooks/${encodeURIComponent(notebookId)}/quiz/generate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      topic: topic || 'Course Fundamentals',
+      num_questions: numQuestions,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => '');
+    throw new AppError(
+      `Failed to generate quiz: ${response.status} ${errorText}`.trim(),
+      response.status >= 500 ? 502 : response.status,
+      'DOWNSTREAM_ERROR'
+    );
+  }
+
+  return response.json();
+};
+
+const evaluateCourseAssignment = async ({ courseId, question, studentAnswer }) => {
+  const notebookId = resolveNotebookId(courseId);
+  const baseUrl = getAiServiceBaseUrl();
+  const response = await fetchWithTimeout(`${baseUrl}/notebooks/${encodeURIComponent(notebookId)}/evaluate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      question,
+      student_answer: studentAnswer,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => '');
+    throw new AppError(
+      `Failed to evaluate answer: ${response.status} ${errorText}`.trim(),
+      response.status >= 500 ? 502 : response.status,
+      'DOWNSTREAM_ERROR'
+    );
+  }
+
+  return response.json();
+};
+
 module.exports = {
   resolveNotebookId,
   parseUserChatTitle,
   askTutor,
+  generateCourseQuiz,
+  evaluateCourseAssignment,
+  syncCourseContentToAI,
   getOrCreateChat,
   getNotebookChats,
   postQuestionToChat,

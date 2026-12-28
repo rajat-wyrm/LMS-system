@@ -31,3 +31,8 @@ Direct manipulation of the browser's native Document Object Model (DOM) is compu
 5. Unidirectional Data Flow:
 Data in React flows strictly downward from parent components to child components via read-only 'props' (properties). Child components cannot mutate props directly; instead, they trigger state updates in parent components by invoking callback functions passed down as props.
 
+### DEEP_DIVE_CURRICULUM_V2
+Props vs State, Keys & Controlled Components Deep Dive:
+- Props are read-only inputs passed parent-to-child (`<CourseCard course={c} />`); State is local mutable data managed inside a component that triggers Virtual DOM re-renders on update.
+- Always supply unique stable `key` attributes (like database IDs) when rendering `.map()` lists so React reconciliation tracks items accurately without reusing wrong DOM nodes.
+- Controlled form components bind input `value` to React state and handle updates via `onChange`.

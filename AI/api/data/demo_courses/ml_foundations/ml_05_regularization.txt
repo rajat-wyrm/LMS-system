@@ -41,3 +41,10 @@ where r is the mixing ratio (0 <= r <= 1). Useful when multiple features are cor
 - Dropout: Randomly deactivating a fraction p of hidden units during training passes in neural networks to prevent feature co-adaptation.
 - Data Augmentation: Synthetically expanding the training dataset with transformations (rotations, cropping, noise injection).
 
+### DEEP_DIVE_CURRICULUM_V2
+Bias-Variance Tradeoff & L1 / L2 / ElasticNet Mathematics Deep Dive:
+- High Bias (Underfitting): Model is too simple to capture underlying patterns; both training error and validation error stay high (fix with richer features, deeper models, or reducing regularization).
+- High Variance (Overfitting): Model memorizes training noise; training error is near zero while validation/test error is high (fix with more training data, cross-validation, early stopping, dropout, pruning, or stronger regularization).
+- L1 Regularization (Lasso): Adds `lambda * sum(|w|)` to the loss; drives irrelevant feature weights strictly to `0`, performing automatic feature selection (sparse models).
+- L2 Regularization (Ridge): Adds `lambda * sum(w^2)` to the loss; shrinks weights smoothly toward zero without forcing exact sparsity, stabilizing correlated features.
+- ElasticNet: Combines L1 and L2 penalties to retain sparsity while handling multicollinearity cleanly.

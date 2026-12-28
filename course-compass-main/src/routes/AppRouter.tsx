@@ -18,37 +18,42 @@ import ManageCourse from "@/pages/Portal/ManageCourse";
 import Profile from "@/pages/Profile/Profile";
 import Certificate from "@/pages/Certificate/Certificate";
 import CertificatesList from "@/pages/Certificate/CertificatesList";
+import CelebrityTutorPage from "@/pages/Tutor/CelebrityTutorPage";
+import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { AuthProvider } from "@/store/AuthContext";
 
 export const AppRouter = () => {
   return (
-    <AuthProvider>
-      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <Routes>
-          {/* All pages share Navbar/Footer via MainLayout */}
-          <Route element={<MainLayout />}>
-            <Route path="/" element={<Home />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/reset-password/:id/:token" element={<ResetPassword />} />
-            <Route path="/courses" element={<Courses />} />
-            <Route path="/courses/new" element={<CreateCourse />} />
-            <Route path="/courses/:id" element={<CourseDetails />} />
-            <Route path="/learn/:id" element={<CoursePlayer />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/profile" element={<Profile />} />
-            <Route path="/learning-paths" element={<LearningPaths />} />
-            <Route path="/learning-paths/:id" element={<LearningPathDetails />} />
-            <Route path="/portal" element={<InstructorPortal />} />
-            <Route path="/portal/courses/:id" element={<ManageCourse />} />
-            <Route path="/certificates" element={<CertificatesList />} />
-            <Route path="/certificate/:courseId" element={<Certificate />} />
-          </Route>
+    <ErrorBoundary>
+      <AuthProvider>
+        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <Routes>
+            {/* All pages share Navbar/Footer via MainLayout */}
+            <Route element={<MainLayout />}>
+              <Route path="/" element={<Home />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password/:id/:token" element={<ResetPassword />} />
+              <Route path="/courses" element={<Courses />} />
+              <Route path="/courses/new" element={<CreateCourse />} />
+              <Route path="/courses/:id" element={<CourseDetails />} />
+              <Route path="/learn/:id" element={<CoursePlayer />} />
+              <Route path="/tutor" element={<CelebrityTutorPage />} />
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/profile" element={<Profile />} />
+              <Route path="/learning-paths" element={<LearningPaths />} />
+              <Route path="/learning-paths/:id" element={<LearningPathDetails />} />
+              <Route path="/portal" element={<InstructorPortal />} />
+              <Route path="/portal/courses/:id" element={<ManageCourse />} />
+              <Route path="/certificates" element={<CertificatesList />} />
+              <Route path="/certificate/:courseId" element={<Certificate />} />
+            </Route>
 
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 };

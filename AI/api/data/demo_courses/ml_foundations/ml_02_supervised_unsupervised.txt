@@ -37,3 +37,12 @@ C. Anomaly / Outlier Detection:
 Identifying rare data points that diverge significantly from standard behavioral patterns (e.g., credit card fraud, industrial sensor failures).
 Algorithms: Isolation Forests, One-Class SVM.
 
+### DEEP_DIVE_CURRICULUM_V2
+Core ML Algorithms Deep Dive (Trees, Forests, SVM, KNN, K-Means, PCA):
+- Linear & Logistic Regression: Linear regression predicts continuous outputs minimizing MSE; Logistic regression predicts class probabilities (`0` to `1`) via the **Sigmoid** activation function minimizing Binary Cross-Entropy (Log-Loss).
+- Decision Trees: Split feature space recursively using **Gini Impurity** or **Entropy / Information Gain**; interpretable without feature scaling, but prone to overfitting if deep (`max_depth` unclipped).
+- Random Forest & Bagging: Ensemble of independent trees trained on bootstrap samples + random feature subsets (`bagging`), reducing variance cleanly.
+- Gradient Boosting (XGBoost / LightGBM): Trains sequential shallow trees where each new tree corrects residual errors of prior trees, reducing bias.
+- Support Vector Machines (SVM): Finds the maximum-margin hyperplane separating classes; uses the **Kernel Trick** (RBF, Polynomial) to separate non-linear data in higher dimensions.
+- K-Nearest Neighbors (KNN): Non-parametric lazy learner classifying points by majority vote of `K` closest neighbors (sensitive to scaling and high dimensions).
+- K-Means Clustering & PCA: K-Means partitions unlabeled data into `K` centroids minimizing inertia (choose `K` with the **Elbow Method** or **Silhouette Score**); PCA projects correlated features onto orthogonal principal components capturing maximum variance.

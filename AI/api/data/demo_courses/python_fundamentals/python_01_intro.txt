@@ -24,3 +24,8 @@ Python provides an interactive Read-Eval-Print Loop (REPL), accessible by typing
 Indentation Syntax:
 Unlike C, C++, or Java, which use curly braces {} to delineate code blocks, Python uses whitespace indentation. A standard block is indented with 4 spaces. Mixing tabs and spaces is prohibited in Python 3 and raises an IndentationError or TabError.
 
+### DEEP_DIVE_CURRICULUM_V2
+Python Memory Management, Garbage Collection & GIL Deep Dive:
+- Dynamic Memory & Reference Counting: Every Python object sits on a private heap managed by Python's memory manager (`PyObject` stores reference count + type pointer). When reference count drops to `0`, memory is immediately freed; a cyclic garbage collector cleans reference cycles.
+- Global Interpreter Lock (GIL): In CPython, the GIL is a mutex allowing only one native thread to execute Python bytecode at a time per process. Because of the GIL, CPU-bound Python code scales across cores using `multiprocessing`, while I/O-bound tasks scale cleanly with `threading` or `asyncio`.
+- `is` vs `==`: `==` compares **value equality** (`__eq__`), whereas `is` compares **object identity** (`id(a) == id(b)`, same memory address). Always check singletons with `x is None`.

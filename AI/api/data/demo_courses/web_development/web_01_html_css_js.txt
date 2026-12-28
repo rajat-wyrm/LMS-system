@@ -40,3 +40,9 @@ JavaScript is an interpreted, single-threaded, event-driven language executing w
     }
   }
 
+### DEEP_DIVE_CURRICULUM_V2
+CSS Float, Clear, Positioning, Specificity & JavaScript Closures Deep Dive:
+- CSS `float` & `clear`: Setting `float: left;` or `float: right;` takes an element out of normal vertical flow and pushes it to one side so inline text wraps around it. `clear: both;` prevents subsequent elements from wrapping alongside floats, and `overflow: hidden;` or `.clearfix::after { content: ""; display: table; clear: both; }` fixes collapsed parent height. Modern layouts use Flexbox/Grid over floats.
+- CSS Positioning (`static`, `relative`, `absolute`, `fixed`, `sticky`) and `z-index`: `relative` offsets from normal position without leaving flow; `absolute` positions against nearest positioned ancestor; `fixed` pins to viewport; `sticky` switches from relative to fixed on scroll.
+- CSS Specificity: Inline styles > `#id` > `.class` / `:hover` > `element`.
+- JavaScript Closures & Event Loop: Functions preserve access to lexical outer scope variables after the outer function returns (closures). Promises run on the higher-priority microtask queue before macrotask `setTimeout` callbacks.

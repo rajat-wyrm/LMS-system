@@ -38,3 +38,8 @@ Creates a mutable reference object whose .current property persists across re-re
 - Context API (createContext, useContext): Provides a mechanism to share values (such as current user, theme, localization) globally across the component tree without manually passing props down through intermediary components (avoiding 'prop drilling').
 - External State Management Libraries: For complex enterprise state graphs with asynchronous workflows, applications utilize Redux Toolkit, Zustand, or TanStack Query (React Query) for server state caching.
 
+### DEEP_DIVE_CURRICULUM_V2
+`useRef`, `useMemo`, `useCallback`, `useReducer` & Stale Closures:
+- `useRef` persists mutable values (such as `<video>` DOM references or timers) across renders without triggering re-renders.
+- `useMemo` memoizes expensive computed results; `useCallback` memoizes function identity for child `React.memo` optimization.
+- Return a cleanup function from `useEffect` (`clearInterval`, abort controllers, socket listeners) to prevent memory leaks and stale closures.

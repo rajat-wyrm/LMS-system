@@ -31,3 +31,8 @@ In classification tasks featuring imbalanced class frequencies (e.g., medical di
 Data Leakage Pitfalls:
 Data leakage occurs when information from outside the training dataset contaminates model training. Common causes include performing feature scaling (StandardScaler, MinMaxScaler) or imputation on the entire dataset prior to splitting, rather than fitting transformers solely on the training partition and applying them to validation/test partitions.
 
+### DEEP_DIVE_CURRICULUM_V2
+Data Leakage, Imbalanced Data & Hyperparameter Search Deep Dive:
+- Preventing Data Leakage: Always fit preprocessing transformers (`StandardScaler`, imputers, TF-IDF vectorizers, feature selectors) strictly inside training folds ONLY, never on the combined train+test set (`Pipeline` prevents leakage cleanly).
+- Handling Class Imbalance: When minority class cases are rare (e.g., 1% fraud), use **Stratified K-Fold**, class weights (`class_weight='balanced'`), undersampling, or **SMOTE** (Synthetic Minority Over-sampling Technique) inside training folds only.
+- Hyperparameter Tuning: GridSearchCV exhaustively checks every parameter combination; RandomizedSearchCV samples budgets efficiently for continuous spaces.
