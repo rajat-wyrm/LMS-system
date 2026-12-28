@@ -10,7 +10,6 @@ const ForgotPassword = () => {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [message, setMessage] = useState("");
-  const [resetLink, setResetLink] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -25,9 +24,6 @@ const ForgotPassword = () => {
       const response = await axios.post(`${API_URL}/auth/forgot-password`, { email });
       setStatus("success");
       setMessage(response.data.message || "Reset link sent to your email.");
-      if (response.data.resetLink) {
-        setResetLink(response.data.resetLink); // For testing purposes
-      }
     } catch (err: any) {
       setStatus("error");
       setMessage(err?.response?.data?.error || "Something went wrong. Please try again.");
@@ -62,16 +58,6 @@ const ForgotPassword = () => {
               <p className="text-muted-foreground text-sm">
                 {message}
               </p>
-              
-              {/* TESTING PURPOSES ONLY - Show the link if returned from backend */}
-              {resetLink && (
-                <div className="p-4 bg-muted/40 rounded-lg border border-border mt-4 text-left break-all">
-                  <p className="text-xs text-muted-foreground mb-2">Testing mode: Link generated</p>
-                  <a href={resetLink} className="text-primary text-sm hover:underline font-medium">
-                    {resetLink}
-                  </a>
-                </div>
-              )}
 
               <Link
                 to="/login"
