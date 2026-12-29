@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, Link, Navigate, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, BookOpen, Film, Loader2, PlusCircle, Trash2,
@@ -80,9 +80,18 @@ const ManageCourse = () => {
   const [deleteLesson, setDeleteLesson] = useState<Lesson | null>(null);
   const [deleteLessonLoading, setDeleteLessonLoading] = useState(false);
   const [generatingAI, setGeneratingAI] = useState(false);
+  const [deleteCourseLoading, setDeleteCourseLoading] = useState(false);
+  const [showCourseDeleteModal, setShowCourseDeleteModal] = useState(false);
 
   // ── Timeline ──────────────────────────────────────────────────────────────
-  const [timeline, setTimeline] = useState<any[]>([]);
+  interface TimelineEntry {
+    id?: string;
+    action?: string;
+    details?: string;
+    createdAt?: string;
+    [key: string]: unknown;
+  }
+  const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
   const [timelineLoading, setTimelineLoading] = useState(false);
 
   useEffect(() => {
@@ -99,14 +108,11 @@ const ManageCourse = () => {
           setTimelineLoading(false);
         });
     }
-  }, [tab, id]);
-
-  // ── Guard ──────────────────────────────────────────────────────────────────
-  if (user?.role !== "admin") return <Navigate to="/" replace />;
+  }, [tab, id, toast]);
 
   // ── Load course ────────────────────────────────────────────────────────────
-  const load = async () => {
-    if (!id) return;
+  const load = useCallback(async () => {
+    if (!id || user?.role !== "admin") return;
     setIsLoading(true);
     try {
       const res = await courseApi.getCourseById(id);
@@ -122,10 +128,12 @@ const ManageCourse = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [id, user?.role]);
 
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => { load(); }, [load]);
 
+  // ── Guards (after all hooks) ───────────────────────────────────────────────
+  if (user?.role !== "admin") return <Navigate to="/" replace />;
   if (notFound) return <Navigate to="/portal" replace />;
 
   // ── Save course edits ──────────────────────────────────────────────────────
@@ -139,8 +147,9 @@ const ManageCourse = () => {
       await courseApi.updateCourse(id!, editForm);
       toast({ title: "Course updated ✅", description: "Changes saved successfully." });
       load();
-    } catch (err: any) {
-      toast({ title: "Update failed", description: err?.response?.data?.error || "Something went wrong.", variant: "destructive" });
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
+      toast({ title: "Update failed", description: apiErr?.response?.data?.error || "Something went wrong.", variant: "destructive" });
     } finally {
       setSaveLoading(false);
     }
@@ -161,25 +170,24 @@ const ManageCourse = () => {
       toast({ title: "Lesson added ✅", description: `"${lessonForm.title}" added.` });
       setLessonForm((f) => ({ title: "", content: "", videoUrl: "", order: f.order + 1 }));
       load();
-    } catch (err: any) {
-      toast({ title: "Failed to add lesson", description: err?.response?.data?.error || "Error.", variant: "destructive" });
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
+      toast({ title: "Failed to add lesson", description: apiErr?.response?.data?.error || "Error.", variant: "destructive" });
     } finally {
       setLessonLoading(false);
     }
   };
 
   // ── Delete course ────────────────────────────────────────────────────────────
-  const [deleteCourseLoading, setDeleteCourseLoading] = useState(false);
-  const [showCourseDeleteModal, setShowCourseDeleteModal] = useState(false);
-
   const handleDeleteCourse = async () => {
     setDeleteCourseLoading(true);
     try {
       await courseApi.deleteCourse(id!);
       toast({ title: "Course deleted", description: "The course was successfully removed." });
       navigate("/portal");
-    } catch (err: any) {
-      toast({ title: "Delete failed", description: err?.response?.data?.error || "Error.", variant: "destructive" });
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
+      toast({ title: "Delete failed", description: apiErr?.response?.data?.error || "Error.", variant: "destructive" });
     } finally {
       setDeleteCourseLoading(false);
       setShowCourseDeleteModal(false);
@@ -195,8 +203,9 @@ const ManageCourse = () => {
       toast({ title: "Lesson deleted", description: `"${deleteLesson.title}" removed.` });
       setDeleteLesson(null);
       load();
-    } catch (err: any) {
-      toast({ title: "Delete failed", description: err?.response?.data?.error || "Error.", variant: "destructive" });
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
+      toast({ title: "Delete failed", description: apiErr?.response?.data?.error || "Error.", variant: "destructive" });
     } finally {
       setDeleteLessonLoading(false);
     }
@@ -208,8 +217,9 @@ const ManageCourse = () => {
       await courseApi.generateLessonsAI(id!);
       toast({ title: "Syllabus Generated ✨", description: "Lessons created by AI successfully." });
       load();
-    } catch (err: any) {
-      toast({ title: "Generation failed", description: err?.response?.data?.error || "Error.", variant: "destructive" });
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
+      toast({ title: "Generation failed", description: apiErr?.response?.data?.error || "Error.", variant: "destructive" });
     } finally {
       setGeneratingAI(false);
     }

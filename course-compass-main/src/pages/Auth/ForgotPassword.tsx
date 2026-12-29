@@ -28,9 +28,10 @@ const ForgotPassword = () => {
       if (response.data.resetLink) {
         setResetLink(response.data.resetLink); // For testing purposes
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
       setStatus("error");
-      setMessage(err?.response?.data?.error || "Something went wrong. Please try again.");
+      setMessage(apiErr?.response?.data?.error || "Something went wrong. Please try again.");
     }
   };
 

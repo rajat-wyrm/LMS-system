@@ -22,17 +22,26 @@ export function clearSyncQueue(courseId: string): void {
   localStorage.removeItem(`lms_sync_queue_${courseId}`);
 }
 
+export interface SyncEnrollment {
+  completedLessons?: Array<{ id: string }>;
+  progress?: number;
+  lastWatchedLessonId?: string;
+  playbackPosition?: number;
+  playbackPositions?: Record<string, number>;
+  [key: string]: unknown;
+}
+
 export function mergeLocalAndServerEnrollment(
-  enrollment: any,
+  enrollment: SyncEnrollment | null,
   queue: ProgressQueue,
   totalLessonsCount: number
-): any {
+): SyncEnrollment | null {
   if (!enrollment) return null;
 
-  const merged = { ...enrollment };
+  const merged: SyncEnrollment = { ...enrollment };
   
   // Merge completed lessons
-  const completedIds = new Set((merged.completedLessons || []).map((l: any) => l.id));
+  const completedIds = new Set((merged.completedLessons || []).map((l) => l.id));
   const mergedCompletedLessons = [...(merged.completedLessons || [])];
   
   queue.completedLessonIds.forEach((lid: string) => {

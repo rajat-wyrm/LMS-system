@@ -3,14 +3,28 @@ import { useState, useEffect } from "react";
 import { Award, BookOpen, Loader2, Layers, CheckCircle2, ArrowRight } from "lucide-react";
 import { CourseCard } from "@/components/common/CourseCard";
 import { useAuth } from "@/store/AuthContext";
-import { courseApi } from "@/api/course.api";
+import { courseApi, type CourseData } from "@/api/course.api";
 import { COURSE_PLACEHOLDER, getCourseImageUrl } from "@/utils/courseImage";
+
+interface DashboardCourseItem extends CourseData {
+  progress?: number;
+  completedLessons?: unknown[];
+  certificateApproved?: boolean;
+}
+
+interface EnrollmentResponseItem {
+  courseId: string;
+  progress?: number;
+  completedLessons?: unknown[];
+  certificateApproved?: boolean;
+  course: CourseData & { lessons?: unknown[] };
+}
 
 const Dashboard = () => {
   const { user } = useAuth();
 
-  const [inProgress, setInProgress] = useState<any[]>([]);
-  const [recommended, setRecommended] = useState<any[]>([]);
+  const [inProgress, setInProgress] = useState<DashboardCourseItem[]>([]);
+  const [recommended, setRecommended] = useState<CourseData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -21,15 +35,15 @@ const Dashboard = () => {
           courseApi.getAllCourses().catch(() => ({ data: { data: [] } }))
         ]);
         
-        const enrollments = enrollRes.data.data;
-        const allCourses = coursesRes.data.data;
+        const enrollments: EnrollmentResponseItem[] = enrollRes.data.data;
+        const allCourses: Array<CourseData & { lessons?: unknown[]; _count?: { enrollments?: number }; instructor?: { name?: string } | string }> = coursesRes.data.data;
         
-        const enrolledCourseIds = new Set(enrollments.map((e: any) => e.courseId));
+        const enrolledCourseIds = new Set(enrollments.map((e) => e.courseId));
         
-        setInProgress(enrollments.map((e: any) => ({
+        setInProgress(enrollments.map((e) => ({
           ...e.course,
           progress: e.progress || 0,
-          lessons: e.course.lessons?.length || 0,
+          lessons: Array.isArray(e.course.lessons) ? e.course.lessons.length : (e.course.lessons || 0),
           completedLessons: e.completedLessons || [],
           certificateApproved: e.certificateApproved,
           thumbnail: getCourseImageUrl(e.course.thumbnail)
@@ -37,16 +51,16 @@ const Dashboard = () => {
         
 
         const unEnrolled = allCourses
-          .filter((c: any) => !enrolledCourseIds.has(c.id))
-          .map((c: any) => ({
+          .filter((c) => !enrolledCourseIds.has(c.id))
+          .map((c) => ({
             ...c,
             thumbnail: getCourseImageUrl(c.thumbnail),
             level: c.level,
             rating: c.rating,
             enrollments: c._count?.enrollments || 0,
             duration: c.duration,
-            lessons: c.lessons?.length || 0,
-            instructor: c.instructor?.name || "",
+            lessons: Array.isArray(c.lessons) ? c.lessons.length : (c.lessons || 0),
+            instructor: typeof c.instructor === "object" ? (c.instructor?.name || "") : (c.instructor || ""),
           }));
           
         setRecommended(unEnrolled.slice(0, 6));

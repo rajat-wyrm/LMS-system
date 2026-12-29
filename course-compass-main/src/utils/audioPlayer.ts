@@ -7,7 +7,7 @@ class AudioPlayerManager {
   private audioElement: HTMLAudioElement | null = null;
   private currentUrl: string | null = null;
   private activeUtterance: SpeechSynthesisUtterance | null = null;
-  private visemeTimer: any = null;
+  private visemeTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -77,14 +77,18 @@ class AudioPlayerManager {
     // Cancel prior speech without clearing audio element
     try {
       window.speechSynthesis.cancel();
-    } catch (e) {}
+    } catch {
+      // Safe catch
+    }
 
     // Resume speech synthesis in Chrome if suspended
     try {
       if (window.speechSynthesis.paused) {
         window.speechSynthesis.resume();
       }
-    } catch (e) {}
+    } catch {
+      // Safe catch
+    }
 
     // Clean text of markdown, asterisks, brackets for natural speech
     const cleanText = text
@@ -202,7 +206,7 @@ class AudioPlayerManager {
   /**
    * Plays an audio stream from URL. Interrupts previous track if active.
    */
-  public async play(url: string, onEnded?: () => void, onError?: (err: any) => void): Promise<boolean> {
+  public async play(url: string, onEnded?: () => void, onError?: (err: unknown) => void): Promise<boolean> {
     if (!url) {
       if (onEnded) onEnded();
       return false;

@@ -26,6 +26,13 @@ const createPinoHttpOptions = (logger) => ({
       if (serialized && serialized.params && serialized.params.token) {
         serialized.params = { ...serialized.params, token: '[REDACTED]' };
       }
+      // The reset page URL can arrive in the Referer header
+      if (serialized && serialized.headers && serialized.headers.referer) {
+        serialized.headers = {
+          ...serialized.headers,
+          referer: redactSensitiveUrl(serialized.headers.referer),
+        };
+      }
       return serialized;
     },
   },

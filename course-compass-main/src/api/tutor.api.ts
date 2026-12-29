@@ -41,9 +41,16 @@ function inferPersonaFromCourse(courseId: string, explicitPersona?: string): str
   return "default";
 }
 
+interface RawTutorSource {
+  source?: string;
+  document?: string;
+  page?: number;
+  snippet?: string;
+}
+
 function normalizeSources(rawSources: unknown): TutorSource[] {
   if (!Array.isArray(rawSources)) return [];
-  return rawSources.map((src: any) => {
+  return rawSources.map((src: RawTutorSource | string) => {
     if (typeof src === "string") {
       return { source: src, page: 1 };
     }

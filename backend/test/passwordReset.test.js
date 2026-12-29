@@ -1286,3 +1286,56 @@ test('BullMQ + Redis integration: email worker recovers automatically when Redis
     });
   }
 });
+
+test('request log redacts the reset token in the Referer header without changing the request', () => {
+  const { createPinoHttpOptions } = require('../src/utils/redactUrl');
+  const url = 'http://localhost:3000/reset-password/u1/SECRETTOKEN';
+  const raw = { method: 'PUT', url: '/api/auth/reset-password/u1/SECRETTOKEN', headers: { referer: url }, socket: {} };
+
+  const logged = createPinoHttpOptions(logger).serializers.req(raw);
+
+  assert.equal(JSON.stringify([logged.url, logged.headers]).includes('SECRETTOKEN'), false);
+  assert.equal(raw.headers.referer, url);
+  assert.equal(raw.url, '/api/auth/reset-password/u1/SECRETTOKEN');
+});
+
+test('forgotPassword gives the same response when enqueueing the email fails', async () => {
+  const prevSecret = process.env.JWT_SECRET;
+  const originalFindUnique = prisma.user.findUnique;
+  let attempts = 0;
+  process.env.JWT_SECRET = 'test-jwt-secret-key';
+  emailService.setTransporter({ sendMail: async () => ({}) });
+  emailQueueModule.setEmailQueue({
+    add: async () => {
+      attempts += 1;
+      throw new Error('Queue rejected the job');
+    },
+  });
+  prisma.user.findUnique = async ({ where }) =>
+    where.email === 'known@example.com'
+      ? { id: 'u1', email: 'known@example.com', password: 'hash' }
+      : null;
+
+  const request = async (email) => {
+    const res = createMockRes();
+    await authController.forgotPassword({ body: { email } }, res, (err) => {
+      throw err;
+    });
+    return { status: res.statusCode, body: res.payload };
+  };
+
+  try {
+    const known = await request('known@example.com');
+    const unknown = await request('unknown@example.com');
+
+    assert.equal(attempts, 1);
+    assert.equal(known.status, 200);
+    assert.deepEqual(known, unknown);
+  } finally {
+    prisma.user.findUnique = originalFindUnique;
+    emailQueueModule.resetEmailQueue();
+    emailService.resetTransporter();
+    if (prevSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env[ 'JWT_SECRET' ] = prevSecret;
+  }
+});

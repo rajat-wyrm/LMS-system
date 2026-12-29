@@ -35,12 +35,53 @@ import {
   mergeLocalAndServerEnrollment,
 } from "@/utils/progressSync";
 
+interface PlayerLesson {
+  id: string;
+  title: string;
+  content?: string;
+  videoUrl?: string;
+  order: number;
+}
+
+interface PlayerCourse {
+  id: string;
+  title: string;
+  description?: string;
+  category?: string;
+  celebrityTeacher?: string;
+  lessons: PlayerLesson[];
+}
+
+interface PlayerEnrollment {
+  progress?: number;
+  status?: string;
+  completedLessons?: Array<{ id: string }>;
+  lastWatchedLessonId?: string;
+  playbackPositions?: Record<string, number>;
+  certificateApproved?: boolean;
+}
+
+interface QuizQuestionItem {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation?: string;
+}
+
+interface PracticeEvalResult {
+  score?: number;
+  feedback?: string;
+  strengths?: string[];
+  improvements?: string[];
+  [key: string]: unknown;
+}
+
 export default function CoursePlayer() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
 
-  const [course, setCourse] = useState<any>(null);
-  const [enrollment, setEnrollment] = useState<any>(null);
+  const [course, setCourse] = useState<PlayerCourse | null>(null);
+  const [enrollment, setEnrollment] = useState<PlayerEnrollment | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isMarkingComplete, setIsMarkingComplete] = useState(false);
@@ -58,13 +99,13 @@ export default function CoursePlayer() {
 
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  const [quizQuestions, setQuizQuestions] = useState<any[]>([]);
+  const [quizQuestions, setQuizQuestions] = useState<QuizQuestionItem[]>([]);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
   const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
 
   const [practiceAnswer, setPracticeAnswer] = useState("");
-  const [practiceResult, setPracticeResult] = useState<any>(null);
+  const [practiceResult, setPracticeResult] = useState<PracticeEvalResult | null>(null);
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [teachRequest, setTeachRequest] = useState<{ id: number; prompt: string } | null>(null);
   const [activeTab, setActiveTab] = useState<"notes" | "quiz" | "practice">("notes");
@@ -86,8 +127,9 @@ export default function CoursePlayer() {
       const topic = activeLesson?.title || course?.title || "Course Fundamentals";
       const quiz = await tutorApi.generateCourseQuiz(id, topic, 3);
       setQuizQuestions(Array.isArray(quiz?.questions) ? quiz.questions : []);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Unable to generate quiz right now.");
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      toast.error(apiErr?.response?.data?.message || "Unable to generate quiz right now.");
     } finally {
       setIsGeneratingQuiz(false);
     }
@@ -101,8 +143,9 @@ export default function CoursePlayer() {
       const promptQuestion = `Explain the key concepts covered in: ${activeLesson?.title || course?.title || "this lesson"}`;
       const result = await tutorApi.evaluateAssignment(id, promptQuestion, practiceAnswer.trim());
       setPracticeResult(result);
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Unable to evaluate your answer right now.");
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      toast.error(apiErr?.response?.data?.message || "Unable to evaluate your answer right now.");
     } finally {
       setIsEvaluating(false);
     }
@@ -137,7 +180,7 @@ export default function CoursePlayer() {
       if (res.data.success) {
         const updated = res.data.data;
 
-        setEnrollment((prev: any) =>
+        setEnrollment((prev: PlayerEnrollment | null) =>
           prev
             ? {
                 ...prev,
@@ -207,7 +250,7 @@ export default function CoursePlayer() {
         const c = courseRes.data.data;
 
         c.lessons = [...(c.lessons || [])].sort(
-          (a: any, b: any) => a.order - b.order
+          (a: PlayerLesson, b: PlayerLesson) => a.order - b.order
         );
 
         setCourse(c);
@@ -255,7 +298,7 @@ export default function CoursePlayer() {
 
       if (lastId) {
         const idx = course.lessons.findIndex(
-          (l: any) => l.id === lastId
+          (l: PlayerLesson) => l.id === lastId
         );
 
         if (idx !== -1) {
@@ -280,7 +323,7 @@ export default function CoursePlayer() {
 
       saveSyncQueue(id, queue);
 
-      setEnrollment((prev: any) =>
+      setEnrollment((prev: PlayerEnrollment | null) =>
         prev
           ? {
               ...prev,
@@ -303,7 +346,7 @@ export default function CoursePlayer() {
 
     if (
       !updatedCompletedLessons.some(
-        (l: any) => l.id === activeLesson.id
+        (l: { id: string }) => l.id === activeLesson.id
       )
     ) {
       updatedCompletedLessons.push({
@@ -320,7 +363,7 @@ export default function CoursePlayer() {
           )
         : 0;
 
-    setEnrollment((prev: any) =>
+    setEnrollment((prev: PlayerEnrollment | null) =>
       prev
         ? {
             ...prev,
@@ -363,7 +406,7 @@ export default function CoursePlayer() {
       queue.playbackPositions[activeLesson.id] = currentTime;
 
       saveSyncQueue(id, queue);
-      setEnrollment((prev: any) => {
+      setEnrollment((prev: PlayerEnrollment | null) => {
         if (!prev) return null;
 
         const positions =
@@ -448,7 +491,7 @@ export default function CoursePlayer() {
   }
 
   const completedLessonIds = new Set(
-    enrollment?.completedLessons?.map((l: any) => l.id) || []
+    enrollment?.completedLessons?.map((l: { id: string }) => l.id) || []
   );
 
   const isCurrentCompleted = completedLessonIds.has(
@@ -894,7 +937,7 @@ export default function CoursePlayer() {
                 No lessons available yet.
               </div>
             ) : (
-              course.lessons.map((lesson: any, i: number) => {
+              course.lessons.map((lesson: PlayerLesson, i: number) => {
                 const isActive = activeLessonIndex === i;
                 const isCompleted = completedLessonIds.has(lesson.id);
                 return (

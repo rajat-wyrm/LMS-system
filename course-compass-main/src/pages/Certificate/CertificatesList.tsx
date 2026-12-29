@@ -4,18 +4,28 @@ import { Award, Calendar, ExternalLink, Loader2, ArrowRight } from "lucide-react
 import { courseApi } from "@/api/course.api";
 import { useAuth } from "@/store/AuthContext";
 
+interface CertificateItem {
+  id: string;
+  courseId: string;
+  progress: number;
+  certificateApproved?: boolean;
+  completedAt?: string;
+  updatedAt?: string;
+  course?: { title?: string; instructor?: string | { name?: string }; thumbnail?: string };
+}
+
 export const CertificatesList = () => {
   const { user } = useAuth();
-  const [certificates, setCertificates] = useState<any[]>([]);
+  const [certificates, setCertificates] = useState<CertificateItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const fetchCertificates = async () => {
       try {
         const res = await courseApi.getMyEnrollments();
-        const enrollments = res.data?.data || [];
+        const enrollments: CertificateItem[] = res.data?.data || [];
         // Filter for completed and approved courses
-        const completed = enrollments.filter((e: any) => e.progress === 100 && e.certificateApproved);
+        const completed = enrollments.filter((e) => e.progress === 100 && e.certificateApproved);
         setCertificates(completed);
       } catch (error) {
         console.error("Failed to fetch certificates:", error);

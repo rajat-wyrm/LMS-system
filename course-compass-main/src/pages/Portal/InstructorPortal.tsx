@@ -21,6 +21,13 @@ interface CourseAnalytics {
   revenue: number;
 }
 
+interface LessonSummary {
+  id: string;
+  title: string;
+  order?: number;
+  videoUrl?: string;
+}
+
 interface CourseItem {
   id: string;
   title: string;
@@ -29,7 +36,7 @@ interface CourseItem {
   thumbnail?: string;
   instructor?: { id: string; name: string };
   _count?: { enrollments: number };
-  lessons?: any[];
+  lessons?: LessonSummary[];
 }
 
 // ─── Small confirm modal ──────────────────────────────────────────────────────
@@ -104,45 +111,39 @@ const InstructorPortal = () => {
   const [analytics, setAnalytics] = useState<CourseAnalytics[]>([]);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
-    const fetchAnalytics = useCallback(async () => {
+  const fetchAnalytics = useCallback(async () => {
     setAnalyticsLoading(true);
     setAnalyticsError(null);
     try {
       const res = await courseApi.getInstructorCourseAnalytics();
       setAnalytics(res.data.data || []);
-    } catch (err: any) {
-      setAnalyticsError(err?.response?.data?.error || "Failed to load analytics.");
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
+      setAnalyticsError(apiErr?.response?.data?.error || "Failed to load analytics.");
     } finally {
       setAnalyticsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (tab === "analytics") fetchAnalytics();
-  }, [tab, fetchAnalytics]);
-  // ── Guard ──────────────────────────────────────────────────────────────────
-  if (user?.role !== "admin") {
-    return <Navigate to="/" replace />;
-  }
+    if (tab === "analytics" && user?.role === "admin") fetchAnalytics();
+  }, [tab, user?.role, fetchAnalytics]);
 
   // ── Fetch courses ──────────────────────────────────────────────────────────
   const fetchCourses = useCallback(async () => {
+    if (user?.role !== "admin") return;
     setIsLoading(true);
     try {
       const res = await courseApi.getAllCourses();
-      const all: CourseItem[] = (res.data.data || []).map((course: any) => ({
+      const all: CourseItem[] = (res.data.data || []).map((course: CourseItem) => ({
         ...course,
         lessons: course.lessons || [],
         _count: course._count || { enrollments: 0 },
       }));
-      // Instructors see only their own; admins see all
-      const filtered =
-        user.role === "admin"
-          ? all
-          : all; // Admin sees all by default in this view, though they can manage anything
+      const filtered = all;
       setCourses(filtered);
-      if (!lessonForm.courseId && filtered.length > 0) {
-        setLessonForm((f) => ({ ...f, courseId: filtered[0].id }));
+      if (filtered.length > 0) {
+        setLessonForm((f) => (f.courseId ? f : { ...f, courseId: filtered[0].id }));
       }
 
       // Fetch revenue
@@ -167,9 +168,14 @@ const InstructorPortal = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [user.id, user.role]);
+  }, [user?.role, toast]);
 
   useEffect(() => { fetchCourses(); }, [fetchCourses]);
+
+  // ── Guard ──────────────────────────────────────────────────────────────────
+  if (user?.role !== "admin") {
+    return <Navigate to="/" replace />;
+  }
 
   // ── Delete course ──────────────────────────────────────────────────────────
   const handleDelete = async () => {
@@ -180,8 +186,9 @@ const InstructorPortal = () => {
       toast({ title: "Course deleted", description: `"${deleteTarget.title}" was removed.` });
       await fetchCourses();
       setDeleteTarget(null);
-    } catch (err: any) {
-      toast({ title: "Delete failed", description: err?.response?.data?.error || "Something went wrong.", variant: "destructive" });
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
+      toast({ title: "Delete failed", description: apiErr?.response?.data?.error || "Something went wrong.", variant: "destructive" });
     } finally {
       setDeleteLoading(false);
     }
@@ -205,8 +212,9 @@ const InstructorPortal = () => {
       toast({ title: "Lesson added! ✅", description: `"${lessonForm.title}" added successfully.` });
       setLessonForm((f) => ({ ...f, title: "", content: "", videoUrl: "", order: f.order + 1 }));
       fetchCourses(); // refresh lesson counts
-    } catch (err: any) {
-      toast({ title: "Failed to add lesson", description: err?.response?.data?.error || "Something went wrong.", variant: "destructive" });
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
+      toast({ title: "Failed to add lesson", description: apiErr?.response?.data?.error || "Something went wrong.", variant: "destructive" });
     } finally {
       setLessonLoading(false);
     }
@@ -507,7 +515,7 @@ const InstructorPortal = () => {
                       <p className="text-xs text-muted-foreground">No lessons yet. Add your first one!</p>
                     ) : (
                       <ul className="space-y-1.5 max-h-32 overflow-y-auto">
-                        {lessons.map((l: any, i: number) => (
+                        {lessons.map((l: LessonSummary, i: number) => (
                           <li key={l.id} className="flex items-center gap-2 text-xs text-muted-foreground">
                             <span className="w-5 h-5 rounded-full bg-primary/20 text-primary text-[10px] flex items-center justify-center shrink-0 font-semibold">
                               {l.order ?? i + 1}

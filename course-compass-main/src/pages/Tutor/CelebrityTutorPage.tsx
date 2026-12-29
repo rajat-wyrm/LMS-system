@@ -17,6 +17,19 @@ interface Message {
   timestamp: string;
 }
 
+const getWelcomeMessage = (p: string, course: (typeof DEMO_COURSES)[number]): Message => {
+  const isSalman = p === "salman";
+  return {
+    id: `welcome-${p}-${course.id}`,
+    role: "tutor",
+    text: isSalman
+      ? "Swagat nahi karoge hamara? Seedhi baat no bakwaas! Bhaijaan yahan hai aapko HTML5, CSS3 aur Node.js sikhane ke liye. Koi bhi sawaal pucho, ek baar jo maine commitment kar di, toh web development master ho ke rahegi!"
+      : "Namaste mere dost! Main hoon aapka Celebrity AI Tutor Shah Rukh Khan. JavaScript aur React.js ke masterclass me aapka dil se swagat hai. Pucho apna koi bhi sawaal, mil kar seekhenge. Picture abhi baaki hai mere dost!",
+    audioUrl: isSalman ? "/audio/celebrity/salman_welcome.mp3" : "/audio/celebrity/srk_welcome.mp3",
+    timestamp: "Just now",
+  };
+};
+
 export default function CelebrityTutorPage() {
   const [selectedCourseIndex, setSelectedCourseIndex] = useState(0);
   const [persona, setPersona] = useState<string>("srk");
@@ -25,26 +38,14 @@ export default function CelebrityTutorPage() {
 
   const currentCourse = DEMO_COURSES[selectedCourseIndex] || DEMO_COURSES[0];
 
-  const getWelcomeMessage = (p: string, course: typeof currentCourse): Message => {
-    const isSalman = p === "salman";
-    return {
-      id: `welcome-${p}-${course.id}`,
-      role: "tutor",
-      text: isSalman
-        ? "Swagat nahi karoge hamara? Seedhi baat no bakwaas! Bhaijaan yahan hai aapko HTML5, CSS3 aur Node.js sikhane ke liye. Koi bhi sawaal pucho, ek baar jo maine commitment kar di, toh web development master ho ke rahegi!"
-        : "Namaste mere dost! Main hoon aapka Celebrity AI Tutor Shah Rukh Khan. JavaScript aur React.js ke masterclass me aapka dil se swagat hai. Pucho apna koi bhi sawaal, mil kar seekhenge. Picture abhi baaki hai mere dost!",
-      audioUrl: isSalman ? "/audio/celebrity/salman_welcome.mp3" : "/audio/celebrity/srk_welcome.mp3",
-      timestamp: "Just now",
-    };
-  };
-
   const [messages, setMessages] = useState<Message[]>([
     getWelcomeMessage(persona, currentCourse)
   ]);
 
   // Synchronize initial welcome message when persona or course changes
   useEffect(() => {
-    setMessages([getWelcomeMessage(persona, currentCourse)]);
+    const course = DEMO_COURSES[selectedCourseIndex] || DEMO_COURSES[0];
+    setMessages([getWelcomeMessage(persona, course)]);
   }, [persona, selectedCourseIndex]);
 
   const chatScrollRef = useRef<HTMLDivElement>(null);
@@ -167,7 +168,7 @@ export default function CelebrityTutorPage() {
         };
         setMessages((prev) => [...prev, tutorMsg]);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn("Celebrity tutor ask notice:", err);
       const isSalman = persona === "salman";
       const errorMsg: Message = {
