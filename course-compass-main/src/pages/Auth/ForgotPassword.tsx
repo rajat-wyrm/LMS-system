@@ -63,7 +63,7 @@ const ForgotPassword = () => {
               <p className="text-muted-foreground text-sm">
                 {message}
               </p>
-              
+
               {/* TESTING PURPOSES ONLY - Show the link if returned from backend */}
               {resetLink && (
                 <div className="p-4 bg-muted/40 rounded-lg border border-border mt-4 text-left break-all">

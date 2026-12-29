@@ -135,4 +135,3 @@ class RVCVoiceConverter:
 
 # Global singleton converter
 rvc_service = RVCVoiceConverter()
-

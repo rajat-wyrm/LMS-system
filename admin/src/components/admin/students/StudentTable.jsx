@@ -89,8 +89,6 @@ const StudentTable = ({
   onNotify,
   onEdit,
   onDelete,
-  hasFilters = false,
-  onClearFilters,
 }) => {
   const [activeDropdownId, setActiveDropdownId] = useState(null);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -101,6 +99,19 @@ const StudentTable = ({
   const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || 'All');
   const [courseFilter, setCourseFilter] = useState(searchParams.get('course') || 'All');
   const [sortBy, setSortBy] = useState(searchParams.get('sort') || 'newest');
+  const hasFilters =
+  Boolean(searchTerm.trim()) ||
+  statusFilter !== 'All' ||
+  courseFilter !== 'All' ||
+  sortBy !== 'newest';
+
+const handleClearFilters = () => {
+  setSearchTerm('');
+  setDebouncedSearch('');
+  setStatusFilter('All');
+  setCourseFilter('All');
+  setSortBy('newest');
+};
 
   // Search Debounce Engine
   useEffect(() => {
@@ -213,6 +224,8 @@ const StudentTable = ({
             <option value="Active">Active</option>
             <option value="Completed">Completed</option>
             <option value="Pending">Pending</option>
+            <option value="Suspended">Suspended</option>
+<option value="Inactive">Inactive</option>
           </select>
 
           {/* Sort By */}
@@ -267,7 +280,7 @@ const StudentTable = ({
                         : 'Students will appear here once they register on the platform.'
                     }
                     buttonText={hasFilters ? 'Clear Filters' : undefined}
-                    onButtonClick={onClearFilters}
+                    onButtonClick={handleClearFilters}
                   />
                 </td>
               </tr>

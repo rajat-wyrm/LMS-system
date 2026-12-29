@@ -10,7 +10,7 @@
     </linearGradient>
   </defs>
   <circle cx="60" cy="60" r="58" fill="url(#bg)"/>
-  
+
   <path d="M 20 115 Q 60 85 100 115 Z" fill="#334155"/>
   <polygon points="60,92 50,115 70,115" fill="#f8fafc"/>
   <polygon points="57,100 63,100 60,115" fill="#dc2626"/>
@@ -41,4 +41,3 @@
   <rect x="55" y="64" width="10" height="2.5" rx="1" fill="#ffffff"/>
   <ellipse cx="60" cy="73" rx="4" ry="2" fill="#ef4444"/>
 </svg>
-

@@ -10,7 +10,7 @@
     </linearGradient>
   </defs>
   <circle cx="60" cy="60" r="58" fill="url(#srk-bg)"/>
-  
+
   <!-- Black Leather Jacket & V-Neck -->
   <path d="M 18 116 Q 60 84 102 116 Z" fill="#09090b"/>
   <polygon points="60,94 48,116 72,116" fill="#18181b"/>
@@ -45,4 +45,3 @@
   <path d="M 50 66 Q 60 74 70 66" stroke="#881337" stroke-width="2.5" fill="none" stroke-linecap="round"/>
   <circle cx="48" cy="65" r="1.5" fill="#f43f5e" opacity="0.4"/>
 </svg>
-

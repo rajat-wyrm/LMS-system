@@ -178,7 +178,7 @@ TOPIC_COURSE_MAPPING = {
 def get_masterclass_topic(question: str) -> Optional[str]:
     """Resolves student question to a primary web development conceptual topic."""
     q = (question or "").lower().strip()
-    
+
     # Event Loop & Concurrency
     if any(k in q for k in ["event loop", "concurrency model", "concurrency"]):
         return "event_loop"
@@ -230,7 +230,7 @@ def get_pedagogical_response(question: str, persona: str = "srk") -> Optional[Di
 
     entry = MASTERCLASS_KNOWLEDGE[topic]
     p_key = "salman" if persona in ("salman", "bhaijaan", "salman khan") else "srk"
-    
+
     answer_text = entry.get(p_key) or entry.get("srk")
     return {
         "topic": topic,

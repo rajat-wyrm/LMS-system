@@ -137,6 +137,7 @@ const Courses = () => {
       showNotice('Unable to save course.');
     }
   };
+
 const handleClone = async (course) => {
   try {
     const copyTitle = `${course.title} (Copy)`;

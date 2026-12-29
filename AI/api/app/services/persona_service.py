@@ -59,4 +59,3 @@ def get_persona_voice(persona_name: str, requested_voice: str = None) -> str:
         return requested_voice
     key = (persona_name or "").strip().lower()
     return PERSONA_VOICES.get(key, PERSONA_VOICES["default"])
-

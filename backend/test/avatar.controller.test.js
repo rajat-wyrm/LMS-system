@@ -192,4 +192,3 @@ test("Avatar Controller - listPersonas endpoint", async () => {
   assert.ok(res.body.data.some((p) => p.id === "salman" && p.assetReady));
   assert.ok(res.body.data.some((p) => p.id === "srk" && p.assetReady));
 });
-

@@ -48,4 +48,3 @@ export const MicButton: React.FC<MicButtonProps> = ({
     </button>
   );
 };
-

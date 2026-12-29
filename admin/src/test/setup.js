@@ -2,27 +2,35 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
-afterEach(() => {
-  cleanup();
-});
+const storage = new Map();
 
-const storageMock = (() => {
-  let store = {};
-  return {
-    getItem: (key) => (key in store ? store[key] : null),
-    setItem: (key, value) => {
-      store[key] = String(value);
-    },
-    removeItem: (key) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
-  };
-})();
+const localStorageMock = {
+  get length() {
+    return storage.size;
+  },
+  clear() {
+    storage.clear();
+  },
+  getItem(key) {
+    return storage.get(String(key)) ?? null;
+  },
+  key(index) {
+    return Array.from(storage.keys())[index] ?? null;
+  },
+  removeItem(key) {
+    storage.delete(String(key));
+  },
+  setItem(key, value) {
+    storage.set(String(key), String(value));
+  },
+};
 
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
-  value: storageMock,
+  value: localStorageMock,
+});
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
 });

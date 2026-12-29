@@ -238,7 +238,7 @@ async def generate_tutor_response(req: TutorRequest):
             try:
                 from langchain_ollama import ChatOllama
                 from langchain_core.prompts import ChatPromptTemplate
-                
+
                 persona_desc = get_persona_prompt(persona_name)
                 system_prompt = (
                     f"{persona_desc}\n\n"

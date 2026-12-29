@@ -10,7 +10,7 @@
     </linearGradient>
   </defs>
   <circle cx="60" cy="60" r="58" fill="url(#bg)"/>
-  
+
   <!-- Shoulders & Coat -->
   <path d="M 20 115 Q 60 85 100 115 Z" fill="#334155"/>
   <polygon points="60,92 50,115 70,115" fill="#f8fafc"/>
@@ -45,4 +45,3 @@
   <!-- Mouth -->
   <path d="M 52 66 Q 60 72 68 66" stroke="#9a3412" stroke-width="2.2" fill="none" stroke-linecap="round"/>
 </svg>
-
