@@ -63,6 +63,9 @@ model Course {
   reviews       Review[]
   activities    CourseActivity[]
   wishlistedBy User[] @relation("UserWishlist")
+
+  @@index([category, level])
+  @@index([level])
 }
 
 model Category {
