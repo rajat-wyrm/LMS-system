@@ -7,6 +7,7 @@ import {
   MdFileDownload, MdDateRange, MdInsights,
   MdArrowUpward, MdArrowDownward,
 } from 'react-icons/md';
+import { exportToCSV } from '../../../utils/export';
 
 /* ─────────────────────────────────────────────
    KPI CARD
@@ -369,17 +370,21 @@ const Reviews = () => {
   const handleHelpful = (id, type) => setReviews((p) => p.map((r) => r.id === id ? { ...r, [type]: r[type] + 1 } : r));
 
   const handleExport = () => {
-    const header = 'Student,Course,Teacher,Rating,Sentiment,Date,Helpful,Unhelpful,Verified,Flagged\n';
-    const rows = reviews.map((r) =>
-      `"${r.student}","${r.course}","${r.teacher}",${r.rating},${r.sentiment},${r.date},${r.helpful},${r.unhelpful},${r.verified},${r.flagged}`
-    ).join('\n');
-    const blob = new Blob([header + rows], { type: 'text/csv' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href = url; a.download = 'reviews-report.csv'; a.click();
-    URL.revokeObjectURL(url);
-  };
+  const headers = [
+    'student',
+    'course',
+    'teacher',
+    'rating',
+    'sentiment',
+    'date',
+    'helpful',
+    'unhelpful',
+    'verified',
+    'flagged'
+  ];
 
+  exportToCSV(reviews, headers, 'reviews-report.csv');
+};
   const handleDownloadInsights = () => {
     const content = `UpToSkills — Review Insights Report\n====================================\n\nPeriod: ${dateLabel}\n\nKPI Summary\n-----------\nOverall Satisfaction: 98%\nAverage Rating: ${avgRating} / 5\nNet Promoter Score: +68\nRetention Rate: 84%\nPositive Sentiment: ${Math.round((positiveCount / totalReviews) * 100)}%\nModeration Queue: ${flaggedCount} reviews\n\nTotal Reviews Analyzed: ${totalReviews}\n`;
     const blob = new Blob([content], { type: 'text/plain' });
