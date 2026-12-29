@@ -18,7 +18,7 @@ venv/
 
 # Generated database
 chroma_db/
-=======
+
 # Dependencies
 node_modules/
 .pnp
@@ -82,7 +82,7 @@ backend/prisma/*.db-journal
 
 # Local AI runtime data
 /chroma/
-=======
+
 # TTS generated audio (runtime)
 AI/api/data/audio/*.mp3
 

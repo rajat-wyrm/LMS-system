@@ -1,4 +1,3 @@
-import React from 'react';
 
 const ChartTooltip = ({ active, payload, label, valueSuffix = '' }) => {
   if (!active || !payload?.length) return null;

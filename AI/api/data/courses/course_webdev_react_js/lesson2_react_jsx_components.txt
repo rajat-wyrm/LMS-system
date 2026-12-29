@@ -1,0 +1,27 @@
+React.js is a declarative, efficient, component-based JavaScript library developed by Meta for building modular user interfaces and single-page web applications.
+
+Declarative UI & JSX:
+- Declarative Paradigm: Instead of writing imperative DOM manipulation code (`document.createElement()`, `element.appendChild()`), developers describe what the UI should look like for a given state, and React automatically computes the DOM updates.
+- JSX (JavaScript XML): An XML-like syntax extension for JavaScript that allows HTML markup to be written alongside JavaScript logic. Under the hood, Babel transpires JSX into `React.createElement()` calls that create lightweight plain JavaScript objects.
+
+Component Architecture:
+- Functional Components: JavaScript functions that accept `props` (input data) and return JSX elements.
+- Props (Properties): Read-only, immutable parameters passed from parent components down to child components. Props follow strict unidirectional one-way data flow.
+- Pure Components: Given the exact same props and state, a component should always return the exact same JSX without external side-effects during render.
+
+Virtual DOM & Reconciliation Diffing:
+1. Real DOM Performance Bottleneck: Direct updates to the browser's real DOM tree are computationally expensive, triggering heavy layout recalculations, reflows, and repaints.
+2. Virtual DOM: React maintains an in-memory lightweight JavaScript representation of the actual DOM tree.
+3. State Update & Reconciliation: When component state or props change:
+   - React constructs a new Virtual DOM tree representing the updated UI.
+   - Diffing Algorithm (Reconciliation): React compares the new Virtual DOM tree against the previous Virtual DOM tree (O(n) heuristic diffing).
+   - Targeted Batch Updates: React calculates the minimum required differences and patches ONLY the changed real DOM nodes in a single batched browser commit, ensuring 60fps rendering performance.
+4. Key Prop in Lists: In list rendering (`items.map(...)`), unique and stable `key` attributes allow React's diffing algorithm to track which items were added, removed, or reordered without tearing down and re-creating entire list nodes.
+
+### DEEP_DIVE_CURRICULUM_V2
+React Component Architecture, Props vs State & Reconciliation Keys Deep Dive:
+- Props vs State: **Props** (`properties`) are read-only inputs passed downward from parent to child, enforcing predictable unidirectional data flow. **State** is private, mutable data owned and updated inside a component via setters (`setState`), triggering targeted re-renders when updated immutably.
+- Importance of `key` in Lists: During Virtual DOM reconciliation, React uses stable unique `key` props (`key={course.id}`) to match list items across renders. Using array indices (`key={index}`) when items reorder, insert, or delete causes stale DOM state bugs and wasted re-renders.
+- Controlled vs Uncontrolled Components: A Controlled input binds `value={state}` and `onChange={(e) => setState(e.target.value)}` so React state is the single source of truth; an Uncontrolled input stores its own value in the DOM read via `useRef`.
+- Component Composition & `children`: Passing JSX via the `children` prop avoids deep prop drilling and makes layout wrappers clean and reusable.
+- Performance Optimization: `React.memo(Component)` memoizes functional components so they skip re-rendering when shallow props remain unchanged.

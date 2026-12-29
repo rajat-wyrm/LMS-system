@@ -50,3 +50,9 @@ Example:
   squares = [x**2 for x in range(10) if x % 2 == 0]
 This produces the squared values of even integers from 0 to 9, resulting in [0, 4, 16, 36, 64].
 
+### DEEP_DIVE_CURRICULUM_V2
+Iterators, Generators & Lazy Evaluation Deep Dive:
+- Iterator Protocol: Any object implementing `__iter__()` and `__next__()` (raising `StopIteration` when exhausted) works in `for` loops, `enumerate()`, and `zip()`.
+- Generators & `yield`: A generator function uses `yield` instead of `return` to pause execution, preserve local state, and produce one value lazily on demand (`O(1)` memory for huge streams/files), unlike lists that materialize all items in RAM at once.
+- Generator Expressions: `(x * 2 for x in data)` creates a lazy generator using parentheses instead of square brackets.
+- Loop Controls: `break` exits the innermost loop immediately; `continue` jumps to the next iteration; loop `else:` runs ONLY if the loop completes without hitting `break`.

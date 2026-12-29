@@ -41,8 +41,9 @@ const Profile = () => {
       const res = await profileApi.updateProfile({ name, bio });
       updateUser({ name: res.data.data.name, bio: res.data.data.bio });
       toast.success("Profile updated successfully");
-    } catch (error: any) {
-      toast.error(error?.response?.data?.error || "Failed to update profile");
+    } catch (error: unknown) {
+      const apiErr = error as { response?: { data?: { error?: string } } };
+      toast.error(apiErr?.response?.data?.error || "Failed to update profile");
     } finally {
       setIsSavingInfo(false);
     }
@@ -70,8 +71,9 @@ const Profile = () => {
       const res = await profileApi.updateAvatar(formData);
       updateUser({ avatar: res.data.avatarUrl });
       toast.success("Profile picture updated");
-    } catch (error: any) {
-      toast.error(error?.response?.data?.error || "Failed to update profile picture");
+    } catch (error: unknown) {
+      const apiErr = error as { response?: { data?: { error?: string } } };
+      toast.error(apiErr?.response?.data?.error || "Failed to update profile picture");
     } finally {
       setIsUploadingAvatar(false);
     }
@@ -95,8 +97,9 @@ const Profile = () => {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-    } catch (error: any) {
-      toast.error(error?.response?.data?.error || "Failed to update password");
+    } catch (error: unknown) {
+      const apiErr = error as { response?: { data?: { error?: string } } };
+      toast.error(apiErr?.response?.data?.error || "Failed to update password");
     } finally {
       setIsSavingPassword(false);
     }

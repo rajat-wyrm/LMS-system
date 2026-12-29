@@ -42,3 +42,10 @@ Python classes utilize operator overloading and protocol compliance through dund
 - __len__(self): Defines custom length returned by the len() function.
 - __eq__(self, other): Implements equality comparison (==).
 
+### DEEP_DIVE_CURRICULUM_V2
+MRO, Properties, Class/Static Methods & Abstract Base Classes:
+- Method Resolution Order (MRO): In multiple inheritance (`class D(B, C):`), Python uses C3 Linearization (`D.__mro__`) so `super()` resolves methods deterministically in depth-first left-to-right order without calling shared diamond base classes twice.
+- `@classmethod` vs `@staticmethod`: `@classmethod` receives `cls` as first parameter (ideal for alternative constructors); `@staticmethod` takes neither `self` nor `cls` and serves as a utility method namespaced inside the class.
+- `@property` Decorators: Expose getter/setter/deleter validation logic while preserving clean attribute access syntax (`user.age`).
+- Abstract Base Classes (`abc.ABC`, `@abstractmethod`): Enforce interface contracts requiring subclasses to implement required methods before instantiation.
+- Dunder (Magic) Methods: `__str__` (readable display), `__repr__` (developer debug representation), `__len__`, `__eq__`, and `__call__` integrate custom classes with Python built-ins.

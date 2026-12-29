@@ -1,4 +1,4 @@
-ï»¿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   MdClose, MdUploadFile, MdBook, MdTitle, MdDescription,
@@ -149,12 +149,12 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
     const submissionStatus = statusOverride || form.status;
 
     const categoryIcons = {
-      'DSA': 'â‰¡Æ’Ã¶Ã³',
-      'Web Development': 'Î“ÃœÂ¢âˆ©â••Ã…',
-      'Mobile Development': 'â‰¡Æ’Ã´â–’',
-      'AI/ML': 'â‰¡Æ’ÂºÃ¡',
-      'DevOps': 'Î“Ã¿Ã¼âˆ©â••Ã…',
-      'Programming Languages': 'â‰¡Æ’Ã†â•—'
+      'DSA': '=ƒöó',
+      'Web Development': 'GÜ¢n+Å',
+      'Mobile Development': '=ƒô¦',
+      'AI/ML': '=ƒºá',
+      'DevOps': 'Gÿün+Å',
+      'Programming Languages': '=ƒÆ+'
     };
 
     const gradient = courseToEdit?.gradient || null;
@@ -235,7 +235,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
             <div className="absolute top-0 right-0 w-[300px] h-[300px] bg-purple-600/10 rounded-full blur-[100px] pointer-events-none -z-10" />
             <div className="absolute bottom-0 left-0 w-[300px] h-[300px] bg-blue-600/10 rounded-full blur-[100px] pointer-events-none -z-10" />
 
-            {/* Î“Ã¶Ã‡Î“Ã¶Ã‡ STICKY HEADER Î“Ã¶Ã‡Î“Ã¶Ã‡ */}
+            {/* GöÇGöÇ STICKY HEADER GöÇGöÇ */}
             <div className="relative bg-gradient-to-r from-blue-600/90 via-indigo-600/90 to-purple-600/90 backdrop-blur-md px-8 py-6 flex-shrink-0 flex items-center justify-between border-b border-white/10">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center text-white border border-white/20 shadow-md">
@@ -258,7 +258,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
               </button>
             </div>
 
-            {/* Î“Ã¶Ã‡Î“Ã¶Ã‡ SCROLLABLE FORM BODY Î“Ã¶Ã‡Î“Ã¶Ã‡ */}
+            {/* GöÇGöÇ SCROLLABLE FORM BODY GöÇGöÇ */}
             <div className="flex-1 overflow-y-auto px-8 py-7 space-y-7 custom-scrollbar relative z-10">
 
               {/* Animation Group Wrapper */}
@@ -277,7 +277,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
                 className="space-y-7"
               >
 
-                {/* Î“Ã¶Ã‡Î“Ã¶Ã‡ SECTION 1: COURSE THUMBNAIL Î“Ã¶Ã‡Î“Ã¶Ã‡ */}
+                {/* GöÇGöÇ SECTION 1: COURSE THUMBNAIL GöÇGöÇ */}
                 <motion.div variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}>
                   <label className={labelCls}>Course Thumbnail</label>
                   <label className="relative w-full h-44 rounded-2xl border-2 border-dashed border-purple-500/30 hover:border-purple-500/60 bg-purple-500/5 flex flex-col items-center justify-center text-gray-400 hover:text-purple-400 hover:bg-purple-500/10 transition-all duration-300 cursor-pointer group overflow-hidden shadow-lg shadow-purple-500/5 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#FF6B35] has-[:focus-visible]:outline-offset-2">
@@ -300,7 +300,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
                   </label>
                 </motion.div>
 
-                {/* Î“Ã¶Ã‡Î“Ã¶Ã‡ SECTION 2: BASIC INFORMATION Î“Ã¶Ã‡Î“Ã¶Ã‡ */}
+                {/* GöÇGöÇ SECTION 2: BASIC INFORMATION GöÇGöÇ */}
                 <motion.div
                   variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}
                   className="space-y-5"
@@ -368,7 +368,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
                   </div>
                 </motion.div>
 
-                {/* Î“Ã¶Ã‡Î“Ã¶Ã‡ SECTION 3: COURSE DETAILS Î“Ã¶Ã‡Î“Ã¶Ã‡ */}
+                {/* GöÇGöÇ SECTION 3: COURSE DETAILS GöÇGöÇ */}
                 <motion.div
                   variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}
                   className="space-y-5"
@@ -445,7 +445,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
                   </div>
                 </motion.div>
 
-                {/* Î“Ã¶Ã‡Î“Ã¶Ã‡ SECTION 4: TEACHER ASSIGNMENT Î“Ã¶Ã‡Î“Ã¶Ã‡ */}
+                {/* GöÇGöÇ SECTION 4: TEACHER ASSIGNMENT GöÇGöÇ */}
                 <motion.div
                   variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}
                   className="space-y-4"
@@ -519,7 +519,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
                   </div>
                 </motion.div>
 
-                {/* Î“Ã¶Ã‡Î“Ã¶Ã‡ SECTION 5: PRICING Î“Ã¶Ã‡Î“Ã¶Ã‡ */}
+                {/* GöÇGöÇ SECTION 5: PRICING GöÇGöÇ */}
                 <motion.div
                   variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}
                   className="space-y-5"
@@ -531,7 +531,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
                   <div className="grid grid-cols-2 gap-4">
                     {/* Price */}
                     <div>
-                      <label className={labelCls}>Course Price (Î“Ã©â•£)</label>
+                      <label className={labelCls}>Course Price (Gé¦)</label>
                       <div className="relative">
                         <MdAttachMoney className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
                         <input
@@ -546,7 +546,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
 
                     {/* Discount Price */}
                     <div>
-                      <label className={labelCls}>Discount Price (Î“Ã©â•£)</label>
+                      <label className={labelCls}>Discount Price (Gé¦)</label>
                       <div className="relative">
                         <MdLocalOffer className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
                         <input
@@ -561,7 +561,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
                   </div>
                 </motion.div>
 
-                {/* Î“Ã¶Ã‡Î“Ã¶Ã‡ SECTION 6: COURSE STATISTICS & STATUS Î“Ã¶Ã‡Î“Ã¶Ã‡ */}
+                {/* GöÇGöÇ SECTION 6: COURSE STATISTICS & STATUS GöÇGöÇ */}
                 <motion.div
                   variants={{ hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }}
                   className="space-y-5"
@@ -690,7 +690,7 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers = [], ca
               </motion.div>
             </div>
 
-            {/* Î“Ã¶Ã‡Î“Ã¶Ã‡ STICKY FOOTER ACTIONS Î“Ã¶Ã‡Î“Ã¶Ã‡ */}
+            {/* GöÇGöÇ STICKY FOOTER ACTIONS GöÇGöÇ */}
             <div className="flex-shrink-0 px-8 py-5 border-t border-white/10 bg-[#070b16]/95 backdrop-blur-md flex items-center justify-between gap-3 relative z-20">
               <button
                 type="button"

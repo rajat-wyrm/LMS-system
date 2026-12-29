@@ -28,7 +28,7 @@ const CreateCourse = () => {
   useEffect(() => {
     courseApi.getCategories()
       .then((response) => {
-        const values = (response.data?.data || []).map((category: any) => category.name).filter(Boolean) as string[];
+        const values = (response.data?.data || []).map((category: { name?: string }) => category.name).filter(Boolean) as string[];
         setCategories(values);
       })
       .catch(() => setCategories([]));
@@ -63,8 +63,9 @@ const CreateCourse = () => {
     try {
       await courseApi.createCourse({ ...form, generateAI });
       navigate("/courses"); // Redirect to courses list upon success
-    } catch (err: any) {
-      setError(err?.response?.data?.error || "Failed to create course. Please try again.");
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
+      setError(apiErr?.response?.data?.error || "Failed to create course. Please try again.");
     } finally {
       setIsLoading(false);
     }

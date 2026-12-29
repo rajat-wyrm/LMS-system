@@ -1,4 +1,4 @@
-﻿
+
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiRequest } from '../../../utils/api';
 import StudentsHero from '../../../components/admin/students/StudentsHero';
@@ -433,14 +433,14 @@ const Students = () => {
           <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-5">
               <h2 className="text-xl font-bold">Student Profile</h2>
-              <button onClick={() => setProfile(null)} className="text-xl">Ã—</button>
+              <button onClick={() => setProfile(null)} className="text-xl">×</button>
             </div>
 
             <div className="space-y-3 text-sm">
               <p><strong>Name:</strong> {profile.name}</p>
               <p><strong>Email:</strong> {profile.email}</p>
               <p><strong>Status:</strong> {statusLabels[profile.status] || profile.status}</p>
-              <p><strong>Joined:</strong> {profile.createdAt ? new Date(profile.createdAt).toLocaleDateString() : 'â€”'}</p>
+              <p><strong>Joined:</strong> {profile.createdAt ? new Date(profile.createdAt).toLocaleDateString() : '—'}</p>
               <p><strong>Bio:</strong> {profile.bio || 'No bio available'}</p>
 
               <div className="pt-3 border-t border-border">

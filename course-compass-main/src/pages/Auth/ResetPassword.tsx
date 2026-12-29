@@ -47,9 +47,10 @@ const ResetPassword = () => {
       setTimeout(() => {
         navigate("/login");
       }, 3000);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
       setStatus("error");
-      setMessage(err?.response?.data?.error || "Invalid or expired token. Please try again.");
+      setMessage(apiErr?.response?.data?.error || "Invalid or expired token. Please try again.");
     }
   };
 

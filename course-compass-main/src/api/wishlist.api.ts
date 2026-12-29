@@ -15,7 +15,7 @@ export const wishlistApi = {
     const token = localStorage.getItem("lms_token");
     if (!idsCache || idsCache.token !== token) {
       const promise = API.get("/wishlist")
-        .then((res) => new Set<string>((res.data?.data || []).map((c: any) => c.id)))
+        .then((res) => new Set<string>((res.data?.data || []).map((c: { id: string }) => c.id)))
         .catch(() => {
           invalidateIds();
           return new Set<string>();

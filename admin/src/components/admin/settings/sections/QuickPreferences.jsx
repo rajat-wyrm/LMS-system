@@ -1,7 +1,6 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import { MdDarkMode, MdLanguage, MdSchedule, MdPalette } from 'react-icons/md';
-import { useTheme } from '../../../../context/ThemeProvider';
+import { useTheme } from '../../../../context/themeContext';
 import { ACCENT_PRESETS } from '../constants';
 const QuickPreferences = ({ quickPrefs, accent, onQuickPrefsChange, onAccentChange }) => {
   const { theme, setTheme } = useTheme();

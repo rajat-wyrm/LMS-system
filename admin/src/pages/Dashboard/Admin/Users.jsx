@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { MdBlock, MdCheckCircle, MdDelete, MdPerson, MdRefresh, MdSearch } from 'react-icons/md';
 import { apiRequest, clearAdminAuth } from '../../../utils/api';
 
@@ -44,7 +44,9 @@ const Users = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [busyUserId, setBusyUserId] = useState(null);
 
-  const loadUsers = async ({ silent = false } = {}) => {
+  const hasLoadedRef = useRef(false);
+
+  const loadUsers = useCallback(async ({ silent = false } = {}) => {
     if (silent) {
       setIsRefreshing(true);
     } else {
@@ -56,6 +58,7 @@ const Users = () => {
     try {
       const query = searchTerm ? `?search=${encodeURIComponent(searchTerm)}` : '';
       const result = await apiRequest(`/v1/admin/users${query}`);
+      hasLoadedRef.current = true;
       setUsers(result.data || []);
     } catch (requestError) {
       if (requestError.status === 401 || requestError.status === 403) {
@@ -66,15 +69,15 @@ const Users = () => {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  };
+  }, [searchTerm]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadUsers({ silent: users.length > 0 });
+      loadUsers({ silent: hasLoadedRef.current });
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [loadUsers]);
 
   const handleDelete = async (user) => {
     if (!window.confirm(`Delete ${user.name}? This cannot be undone.`)) {

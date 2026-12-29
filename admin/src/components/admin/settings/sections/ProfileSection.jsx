@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import { MdEmail, MdPhone, MdPhotoCamera } from 'react-icons/md';
 import FloatingInput from '../FloatingInput';

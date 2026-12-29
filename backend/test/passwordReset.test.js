@@ -1336,6 +1336,6 @@ test('forgotPassword gives the same response when enqueueing the email fails', a
     emailQueueModule.resetEmailQueue();
     emailService.resetTransporter();
     if (prevSecret === undefined) delete process.env.JWT_SECRET;
-    else process.env.JWT_SECRET = prevSecret;
+    else process.env[ 'JWT_SECRET' ] = prevSecret;
   }
 });

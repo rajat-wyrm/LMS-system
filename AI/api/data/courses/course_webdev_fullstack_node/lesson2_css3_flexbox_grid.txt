@@ -1,0 +1,47 @@
+CSS3 (Cascading Style Sheets 3) formats and styles web documents, governing visual layout, typography, colors, animations, and responsive screen adaptation.
+
+The CSS Box Model:
+Every rendered element is a rectangular box composed of four concentric layers:
+1. Content: The actual text, image, or media.
+2. Padding: Transparent area clearing space immediately around content.
+3. Border: The decorative outline around the padding.
+4. Margin: Transparent clearing space separating the element from sibling boxes.
+Modern best practice: Use `box-sizing: border-box;` globally so that padding and border are included within specified width and height, preventing unexpected layout overflows.
+
+Flexbox (1D Layout Architecture):
+CSS Flexible Box Layout excels at distributing space and aligning items along a single dimension—either as a row OR as a column.
+- Parent Container Properties: `display: flex;`, `flex-direction: row | column;`, `justify-content` (main axis alignment: center, space-between, space-around, flex-start), `align-items` (cross axis alignment: center, stretch, baseline), `flex-wrap`, and `gap`.
+- Child Item Properties: `flex-grow`, `flex-shrink`, `flex-basis`, and `align-self`.
+- Common Use Cases: Navigation bars, button groups, centering cards, and linear toolbars.
+
+CSS Grid (2D Layout Architecture):
+CSS Grid is a two-dimensional layout system that manages rows AND columns simultaneously.
+- Core Properties: `display: grid;`, `grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));`, `grid-template-rows`, `grid-gap / gap`, `grid-template-areas`.
+- Fraction Unit (fr): Represents flexible proportions of available free space in the grid container.
+- Common Use Cases: Full-page layout blueprints, dashboards, complex photo galleries, and magazine-style grids.
+
+Responsive Media Queries & CSS Variables:
+- Custom Properties (Variables): Defined with `--variable-name: value;` and accessed with `var(--variable-name);`, enabling dynamic themes (dark/light mode).
+- Media Queries: `@media (min-width: 768px)` enables mobile-first responsive styling across smartphone, tablet, and desktop screens.
+- Transitions and Keyframe Animations: Hardware-accelerated GPU transforms (`transform: translate3d(), scale()`) and opacity transitions deliver fluid 60fps animations.
+
+### DEEP_DIVE_CURRICULUM_V2
+CSS Float, Clear & Classic Flow Layout Deep Dive:
+- CSS `float` Concept: The CSS `float` property (`float: left;`, `float: right;`, `float: none;`) removes an element from the normal vertical document flow and pushes it to the left or right edge of its containing block so surrounding text and inline content wrap cleanly around it.
+- Clearing Floats (`clear`): Sibling elements after a floated element slide upward unless stopped with `clear: left;`, `clear: right;`, or `clear: both;`.
+- Parent Height Collapse & Clearfix Hack: When all children inside a container are floated, the parent collapses to `0px` height because floated children leave normal flow. Fixing this uses `overflow: hidden;` / `display: flow-root;` on the parent or a `.clearfix::after { content: ""; display: table; clear: both; }` rule.
+- Float vs Flexbox / Grid: Historically `float` was used for multi-column web layouts, which was fragile and required clearfixes. In modern CSS3, reserve `float` for wrapping magazine-style text around images and use Flexbox (`display: flex;`) for 1D alignment or CSS Grid (`display: grid;`) for 2D page layouts.
+
+CSS Display Modes & Positioning Deep Dive:
+- `display` Values: `block` takes full width and starts on a new line (`div`, `section`); `inline` sits inline and ignores `width`/`height`/`margin-top` (`span`, `a`); `inline-block` flows inline while respecting `width`, `height`, and vertical padding; `none` removes the element from layout and screen readers completely.
+- `position` Property:
+  - `static`: Default document flow (ignores `top`, `left`, `z-index`).
+  - `relative`: Offset relative to its own normal position (`top: 10px;`) while reserving original space and creating a positioning anchor for child `absolute` elements.
+  - `absolute`: Removed from normal flow and positioned relative to the nearest positioned ancestor (`relative`, `absolute`, `fixed`, or `sticky`).
+  - `fixed`: Pinned relative to the browser viewport (e.g., floating AI Tutor button, sticky top headers).
+  - `sticky`: Toggles between `relative` and `fixed` based on scroll threshold (`position: sticky; top: 0;`).
+- Stacking Context & `z-index`: Controls paint order along the Z-axis only on positioned elements or flex/grid children.
+
+CSS Selectors, Cascade & Specificity Calculation:
+- Specificity Hierarchy (highest to lowest): Inline styles (`1,0,0,0`) > ID selectors `#nav` (`0,1,0,0`) > Classes, attributes & pseudo-classes `.btn:hover` (`0,0,1,0`) > Elements & pseudo-elements `div::before` (`0,0,0,1`).
+- Universal selector `*` and `:where()` have `0` specificity. Avoid `!important` unless overriding third-party stylesheets because it breaks natural cascade maintainability.

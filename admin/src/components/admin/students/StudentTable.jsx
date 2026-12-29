@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MdPeopleOutline } from 'react-icons/md';
@@ -127,7 +127,7 @@ const handleClearFilters = () => {
     if (courseFilter !== 'All') params.course = courseFilter;
     if (sortBy !== 'newest') params.sort = sortBy;
     setSearchParams(params, { replace: true });
-  }, [debouncedSearch, statusFilter, courseFilter, sortBy]);
+  }, [debouncedSearch, statusFilter, courseFilter, sortBy, setSearchParams]);
 
   useEffect(() => {
     const handleOutsideClick = () => setActiveDropdownId(null);

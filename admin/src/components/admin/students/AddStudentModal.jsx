@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { MdClose, MdUploadFile, MdPerson, MdEmail, MdPhone, MdLock, MdSchool, MdCheckCircle, MdBlock, MdEvent } from 'react-icons/md';
+import { MdClose, MdUploadFile, MdPerson, MdEmail, MdPhone, MdLock, MdSchool, MdEvent } from 'react-icons/md';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
 
 const AddStudentModal = ({ onClose, onAdd, studentToEdit }) => {
@@ -21,7 +21,10 @@ const AddStudentModal = ({ onClose, onAdd, studentToEdit }) => {
   const [avatarPreview, setAvatarPreview] = useState(null);
 
   useEffect(() => {
-    if (studentToEdit) {
+    if (!studentToEdit) return undefined;
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
       setFormData({
         name: studentToEdit.name || '',
         email: studentToEdit.email || '',
@@ -35,7 +38,8 @@ const AddStudentModal = ({ onClose, onAdd, studentToEdit }) => {
         avatar: studentToEdit.avatar || null,
       });
       setAvatarPreview(studentToEdit.avatar || null);
-    }
+    });
+    return () => { active = false; };
   }, [studentToEdit]);
 
   const handleImageUpload = (e) => {

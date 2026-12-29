@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="100%" height="100%">
+  <defs>
+    <linearGradient id="srk-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#be123c"/>
+      <stop offset="100%" stop-color="#4c0519"/>
+    </linearGradient>
+    <linearGradient id="srk-skin" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fed7aa"/>
+      <stop offset="100%" stop-color="#fba868"/>
+    </linearGradient>
+  </defs>
+  <circle cx="60" cy="60" r="58" fill="url(#srk-bg)"/>
+  <path d="M 18 116 Q 60 84 102 116 Z" fill="#09090b"/>
+  <polygon points="60,94 48,116 72,116" fill="#18181b"/>
+  <polygon points="60,96 52,116 68,116" fill="url(#srk-skin)"/>
+  <rect x="52" y="74" width="16" height="18" fill="url(#srk-skin)"/>
+  <path d="M 32 55 Q 22 30 45 20 Q 60 14 78 18 Q 98 24 90 55 Q 84 26 62 24 Q 40 24 32 55 Z" fill="#0f172a"/>
+  <ellipse cx="60" cy="54" rx="21" ry="25" fill="url(#srk-skin)"/>
+  <path d="M 38 36 Q 48 24 64 26 Q 78 28 85 38 Q 72 32 58 35 Q 46 38 38 36 Z" fill="#1e293b"/>
+  <path d="M 44 41 Q 50 37 56 40" stroke="#0f172a" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <path d="M 64 40 Q 70 37 76 41" stroke="#0f172a" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <ellipse cx="50" cy="47" rx="3.5" ry="3" fill="#0f172a"/>
+  <circle cx="51" cy="46" r="1.1" fill="#ffffff"/>
+  <ellipse cx="70" cy="47" rx="3.5" ry="3" fill="#0f172a"/>
+  <circle cx="71" cy="46" r="1.1" fill="#ffffff"/>
+  <path d="M 60 46 L 58 57 L 63 57" stroke="#ea580c" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+  <!-- Half-Open Mouth Speaking Viseme 1 -->
+  <ellipse cx="60" cy="68" rx="8" ry="4.5" fill="#4c0519"/>
+  <path d="M 54 66 Q 60 69 66 66" stroke="#ffffff" stroke-width="1.5" fill="none"/>
+</svg>

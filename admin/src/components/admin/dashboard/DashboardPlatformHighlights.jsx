@@ -64,7 +64,11 @@ const DashboardPlatformHighlights = () => {
   }, []);
 
   useEffect(() => {
-    fetchHighlights();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchHighlights();
+    });
+    return () => { active = false; };
   }, [fetchHighlights]);
 
   return (

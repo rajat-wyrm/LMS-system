@@ -4,9 +4,23 @@ import { ArrowRight, Clock, Layers, CheckCircle2, ChevronLeft, Map, PlayCircle }
 import { courseApi } from "@/api/course.api";
 import { COURSE_PLACEHOLDER } from "@/utils/courseImage";
 
+interface MappedPathCourse {
+  id: string;
+  title: string;
+  description: string;
+  instructor: string;
+  category: string;
+  level: string;
+  thumbnail: string;
+  lessons: number;
+  duration: string;
+  rating: number;
+  enrollments: string;
+}
+
 const LearningPathDetails = () => {
   const { id } = useParams<{ id: string }>();
-  const [courses, setCourses] = useState<any[]>([]);
+  const [courses, setCourses] = useState<MappedPathCourse[]>([]);
   const [categoryName, setCategoryName] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
@@ -17,7 +31,19 @@ const LearningPathDetails = () => {
         const dbCourses = res.data.data;
         
         // Map backend courses
-        const mapped = dbCourses.map((c: any) => ({
+        const mapped: MappedPathCourse[] = (dbCourses || []).map((c: {
+          id: string;
+          title: string;
+          description: string;
+          instructor?: { name?: string };
+          category: string;
+          level?: string;
+          thumbnail?: string;
+          lessons?: unknown[] | number;
+          duration?: string;
+          rating?: number;
+          _count?: { enrollments?: number };
+        }) => ({
           id: c.id,
           title: c.title,
           description: c.description,

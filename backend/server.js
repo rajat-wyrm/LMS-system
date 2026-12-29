@@ -5,7 +5,7 @@ const app = require('./src/app');
 const { startEmailWorker, closeEmailWorker } = require('./src/workers/email.worker');
 const { closeEmailQueue } = require('./src/queues/email.queue');
 const { connectDB, prisma } = require('./src/config/db');
-const { initSocket } = require('./src/socket.service');
+const { initSocket, closeSocket } = require('./src/socket.service');
 
 const logger = require('./src/utils/logger');
 const { sanitizeErrorMessage } = require('./src/services/email.service');
@@ -45,6 +45,7 @@ const gracefulShutdown = async (signal) => {
     server.close(async () => {
       logger.info('HTTP server closed.');
       try {
+        await closeSocket();
         await closeEmailWorker();
         await closeEmailQueue();
         await prisma.$disconnect();

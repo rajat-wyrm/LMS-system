@@ -13,7 +13,9 @@ const levelStyles: Record<string, { bg: string; border: string; color: string }>
   Expert: { bg: 'rgba(245,158,11,0.15)', border: 'rgba(245,158,11,0.35)', color: '#F59E0B' },
 };
 
-const Stat = ({ icon: Icon, label, value, accent }: any) => (
+import type { LucideIcon } from "lucide-react";
+
+const Stat = ({ icon: Icon, label, value, accent }: { icon: LucideIcon; label: string; value: string | number; accent: string }) => (
   <div className="rounded-xl py-2 px-2 border bg-background/40 border-border/50 backdrop-blur-sm transition-colors hover:bg-background/80">
     <div className="flex items-center gap-1 mb-0.5">
       <Icon size={12} style={{ color: accent }} />
@@ -69,11 +71,13 @@ export const CourseCard = ({ course, index = 0 }: { course: CourseData; index?: 
   const showProgress = course.progress !== undefined;
   const progressVal = Number(course.progress ?? 0);
 
+  const lessonCount = Array.isArray(course.lessons) ? course.lessons.length : (course.lessons || 0);
+
   return (
     <Link
       to={`/courses/${course.id}`}
-      className="group block opacity-0 animate-fade-in relative h-full outline-none"
-      style={{ animationDelay: `${index * 50}ms` }}
+      className="group block animate-fade-in relative h-full outline-none"
+      style={{ animationDelay: `${index * 40}ms` }}
     >
       <article className="course-card flex flex-col h-full bg-card/60 backdrop-blur-md">
         <div className="relative h-40 overflow-hidden shrink-0 bg-muted">
@@ -144,18 +148,37 @@ export const CourseCard = ({ course, index = 0 }: { course: CourseData; index?: 
           </div>
 
           <div className="grid grid-cols-2 gap-2 mt-auto pt-2">
-            {showProgress && <Stat
-              icon={Users}
-              label="Enrolled"
-              value={course._count?.enrollments ?? course.enrollments ?? 0}
-              accent="#8B5CF6"
-            />}
-            <Stat
-              icon={TrendingUp}
-              label="Completion"
-              value={`${progressVal}%`}
-              accent="#06B6D4"
-            />
+            {showProgress ? (
+              <>
+                <Stat
+                  icon={Users}
+                  label="Enrolled"
+                  value={course._count?.enrollments ?? course.enrollments ?? 0}
+                  accent="#8B5CF6"
+                />
+                <Stat
+                  icon={TrendingUp}
+                  label="Completion"
+                  value={`${progressVal}%`}
+                  accent="#06B6D4"
+                />
+              </>
+            ) : (
+              <>
+                <Stat
+                  icon={BookOpen}
+                  label="Lessons"
+                  value={`${lessonCount} lessons`}
+                  accent="#8B5CF6"
+                />
+                <Stat
+                  icon={Clock}
+                  label="Duration"
+                  value={course.duration || "Self-paced"}
+                  accent="#06B6D4"
+                />
+              </>
+            )}
           </div>
 
           {showProgress && <div className="mt-1">

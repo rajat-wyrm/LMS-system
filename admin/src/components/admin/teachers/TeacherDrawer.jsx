@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MdClose, MdPhotoCamera, MdCheckCircle, MdCancel } from 'react-icons/md';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
@@ -28,28 +28,33 @@ function TeacherDrawer({ isOpen, onClose, title, teacher, onSave }) {
   };
 
   useEffect(() => {
-    if (teacher) {
-      setForm({
-        name: teacher.name,
-        email: teacher.email,
-        password: '',
-        bio: teacher.bio,
-        enabled: teacher.enabled,
-        avatar: teacher.photo || null,
-      });
-      setAvatarPreview(teacher.photo || null);
-      return;
-    }
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      if (teacher) {
+        setForm({
+          name: teacher.name,
+          email: teacher.email,
+          password: '',
+          bio: teacher.bio,
+          enabled: teacher.enabled,
+          avatar: teacher.photo || null,
+        });
+        setAvatarPreview(teacher.photo || null);
+        return;
+      }
 
-    setForm({
-      name: '',
-      email: '',
-      password: '',
-      bio: '',
-      enabled: true,
-      avatar: null,
+      setForm({
+        name: '',
+        email: '',
+        password: '',
+        bio: '',
+        enabled: true,
+        avatar: null,
+      });
+      setAvatarPreview(null);
     });
-    setAvatarPreview(null);
+    return () => { active = false; };
   }, [teacher, isOpen]);
 
   const handleSubmit = async (e) => {

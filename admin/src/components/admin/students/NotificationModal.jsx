@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { MdClose, MdSend, MdEmail, MdSms, MdNotificationsActive } from 'react-icons/md';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';

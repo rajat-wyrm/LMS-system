@@ -50,3 +50,7 @@ Categories of Middleware:
   };
 4. Error-Handling Middleware: Defined with four arguments: (err, req, res, next). Express detects the four-argument signature and routes errors invoked via next(error) directly to this handler.
 
+### DEEP_DIVE_CURRICULUM_V2
+JWT Auth, RBAC, CORS, Validation & Rate Limiting in Express:
+- Login hashes/verifies passwords with `bcrypt`, issues signed JWTs, and protects routes with `protect` (`jwt.verify`) and `authorize('admin')` RBAC middleware.
+- Zod schema validation sanitizes request payloads; `cors()` configures allowlisted frontend origins; `express-rate-limit` guards against brute-force bursts.

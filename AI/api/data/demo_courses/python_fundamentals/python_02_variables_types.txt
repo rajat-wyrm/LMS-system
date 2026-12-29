@@ -22,3 +22,9 @@ Collection Data Types:
 Type Casting and Introspection:
 The built-in function type(obj) inspects the object type, isinstance(obj, class_info) verifies inheritance, and functions like int(), float(), str(), list(), and dict() perform explicit type conversion.
 
+### DEEP_DIVE_CURRICULUM_V2
+Mutable vs Immutable Types & Comprehensions Deep Dive:
+- Immutable Types: `int`, `float`, `bool`, `str`, `tuple`, `frozenset`. Modifying them allocates a brand-new object in memory; safe as dictionary keys (`hashable`).
+- Mutable Types: `list`, `dict`, `set`, `bytearray`. In-place edits (`lst.append()`, `d['k'] = v`) mutate the shared object; beware of using mutable default arguments (`def f(items=[]):`—use `None` instead!).
+- Shallow vs Deep Copy: `copy.copy()` copies only the outer container (nested lists stay shared), while `copy.deepcopy()` recursively clones all nested objects.
+- List, Dict & Set Comprehensions: `[x * x for x in range(10) if x % 2 == 0]` builds collections faster and more readably than manual `append` loops.

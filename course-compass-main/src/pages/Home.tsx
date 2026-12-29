@@ -3,11 +3,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Award, Search, Sparkles, TrendingUp, Users } from "lucide-react";
 import { Loader2 } from "lucide-react";
 import { CourseCard } from "@/components/common/CourseCard";
-import { courseApi } from "@/api/course.api";
+import { courseApi, type CourseData } from "@/api/course.api";
 
 const Home = () => {
   const [query, setQuery] = useState("");
-  const [featured, setFeatured] = useState<any[]>([]);
+  const [featured, setFeatured] = useState<CourseData[]>([]);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 

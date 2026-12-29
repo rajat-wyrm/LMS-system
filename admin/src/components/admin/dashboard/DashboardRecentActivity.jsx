@@ -136,7 +136,11 @@ const DashboardRecentActivity = () => {
   }, []);
 
   useEffect(() => {
-    fetchActivity();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchActivity();
+    });
+    return () => { active = false; };
   }, [fetchActivity]);
 
   return (

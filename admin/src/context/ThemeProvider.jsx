@@ -1,25 +1,26 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { applyTheme, getStoredTheme, setStoredTheme } from '../utils/theme';
-
-const ThemeContext = createContext(null);
+import { ThemeContext } from './themeContext';
 
 export function ThemeProvider({ children }) {
   const [theme, setThemeState] = useState(() => getStoredTheme());
-  const [resolvedTheme, setResolvedTheme] = useState(() =>
-    typeof document !== 'undefined' ? document.documentElement.dataset.theme || 'dark' : 'dark'
+  const [systemResolved, setSystemResolved] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: light)').matches
+      ? 'light'
+      : 'dark'
   );
 
+  const resolvedTheme = theme === 'system' ? systemResolved : theme;
+
   useEffect(() => {
-    const resolved = applyTheme(theme);
-    setResolvedTheme(resolved);
+    applyTheme(theme);
   }, [theme]);
 
   useEffect(() => {
     if (theme !== 'system') return undefined;
     const media = window.matchMedia('(prefers-color-scheme: light)');
     const onChange = () => {
-      const resolved = applyTheme('system');
-      setResolvedTheme(resolved);
+      setSystemResolved(applyTheme('system'));
     };
     media.addEventListener('change', onChange);
     return () => media.removeEventListener('change', onChange);
@@ -39,12 +40,4 @@ export function ThemeProvider({ children }) {
       {children}
     </ThemeContext.Provider>
   );
-}
-
-export function useTheme() {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) {
-    throw new Error('useTheme must be used within ThemeProvider');
-  }
-  return ctx;
 }
