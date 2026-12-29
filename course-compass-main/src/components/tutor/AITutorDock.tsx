@@ -7,7 +7,7 @@ import { useSTT } from "@/hooks/useSTT";
 import { tutorApi, TutorSource } from "@/api/tutor.api";
 import { audioPlayer } from "@/utils/audioPlayer";
 
-interface TutorMessage {
+interface Message {
   role: "user" | "assistant";
   text: string;
   citations?: string[];
@@ -124,7 +124,7 @@ export default function AITutorDock({
     }
   }, [teachRequest]);
 
-  const [messages, setMessages] = useState<TutorMessage[]>([
+  const [messages, setMessages] = useState<Message[]>([
     {
       role: "assistant",
       text: courseTitle
@@ -152,6 +152,13 @@ export default function AITutorDock({
       messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages, isLoading]);
+
+  const handleNewConversation = () => {
+    stopVoice();
+    setChatId(undefined);
+    setMessage("");
+    setMessages([{ role: "assistant", text: "Hi! I am your AI Tutor. What would you like to learn?" }]);
+  };
 
   const stopVoice = () => {
     audioPlayer.stop();
@@ -246,7 +253,8 @@ export default function AITutorDock({
         ...previous,
         {
           role: "assistant",
-          text: "Sorry, I couldn't answer that. Please try again.",
+          text:
+            "Sorry, I couldn't get an answer. Please try again. Your previous messages are safe.",
         },
       ]);
       setIsLoading(false);
@@ -294,6 +302,7 @@ export default function AITutorDock({
             <CelebrityAvatar name={displayName} state={tutorState} viseme={viseme} persona={persona} />
 
             <div className="flex items-center gap-1.5">
+              <button type="button" title="New conversation" aria-label="New conversation" disabled={isLoading} onClick={handleNewConversation} className="rounded-lg px-2 py-1 text-sm hover:bg-muted/60">New conversation</button>
               {tutorState === "speaking" && (
                 <button
                   type="button"
@@ -436,9 +445,9 @@ export default function AITutorDock({
             />
 
             <button
+              aria-label="Send message"
               type="submit"
               disabled={!message.trim() || isLoading}
-              aria-label="Send message"
               className="rounded-xl bg-primary p-2.5 text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-50 transition-colors"
             >
               <Send size={16} />
