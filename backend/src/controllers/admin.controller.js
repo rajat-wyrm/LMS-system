@@ -713,57 +713,147 @@ exports.getStudentGrowth = async (req, res, next) => {
 // @access  Private/Admin
 exports.getAnalytics = async (req, res, next) => {
   try {
+    const ACTIVE_WINDOW_DAYS = 30;
     const now = new Date();
-    const months = [];
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      months.push(d);
-    }
 
-    // Monthly student registrations and revenue
-    const monthlyStats = await Promise.all(
-      months.map(async (monthStart) => {
-        const monthEnd = new Date(
-          monthStart.getFullYear(),
-          monthStart.getMonth() + 1,
-          1,
-        );
-        const [newStudents, monthEnrollments] = await Promise.all([
-          prisma.user.count({
-            where: {
-              role: "user",
-              createdAt: { gte: monthStart, lt: monthEnd },
-            },
-          }),
-          prisma.enrollment.findMany({
-            where: { createdAt: { gte: monthStart, lt: monthEnd } },
-            include: { course: { select: { price: true } } },
-          }),
-        ]);
-        const revenue = monthEnrollments.reduce(
-          (s, e) => s + (e.course?.price || 0),
-          0,
-        );
-        const monthName = monthStart.toLocaleString("en-US", {
-          month: "short",
-        });
-        return {
-          name: monthName,
-          students: newStudents,
-          revenue: parseFloat((revenue / 100000).toFixed(2)),
-        };
-      }),
+    const rangeStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1),
+    );
+    const rangeEnd = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
     );
 
-    // Course distribution by category
-    const allCourses = await prisma.course.findMany({
-      where: { status: "approved" },
-      select: { category: true },
-    });
-    const catMap = {};
-    for (const c of allCourses) {
-      const cat = c.category || "Other";
-      catMap[cat] = (catMap[cat] || 0) + 1;
+    const todayUtc = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    const activeCutoff = new Date(todayUtc);
+    activeCutoff.setUTCDate(activeCutoff.getUTCDate() - (ACTIVE_WINDOW_DAYS - 1));
+    const weekStart = new Date(todayUtc);
+    weekStart.setUTCDate(weekStart.getUTCDate() - 6);
+
+    const monthBuckets = [];
+    const monthIndex = new Map();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1),
+      );
+      const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+      const bucket = {
+        name: d.toLocaleString("en-US", { month: "short", timeZone: "UTC" }),
+        students: 0,
+        revenueRaw: 0,
+      };
+      monthIndex.set(key, bucket);
+      monthBuckets.push(bucket);
+    }
+
+    const [
+      recentStudents,
+      recentPaidEnrollments,
+      courseGroups,
+      paidEnrollmentGroups,
+      totalStudents,
+      activeUsers,
+      totalEnrollments,
+      completedEnrollments,
+      enrolledStudentsCount,
+      completedStudentsCount,
+      weekActivities,
+    ] = await Promise.all([
+      prisma.user.findMany({
+        where: {
+          role: "user",
+          createdAt: { gte: rangeStart, lt: rangeEnd },
+        },
+        select: { createdAt: true },
+      }),
+      prisma.enrollment.findMany({
+        where: {
+          createdAt: { gte: rangeStart, lt: rangeEnd },
+          status: { not: "dropped" },
+          course: { isDeleted: false },
+        },
+        select: {
+          createdAt: true,
+          course: { select: { price: true } },
+        },
+      }),
+      prisma.course.groupBy({
+        by: ["category"],
+        where: { status: "approved", isDeleted: false },
+        _count: { _all: true },
+      }),
+      prisma.enrollment.groupBy({
+        by: ["courseId"],
+        where: {
+          status: { not: "dropped" },
+          course: { isDeleted: false },
+        },
+        _count: { _all: true },
+      }),
+      prisma.user.count({ where: { role: "user" } }),
+      prisma.user.count({
+        where: {
+          role: "user",
+          learningActivities: {
+            some: { activityDate: { gte: activeCutoff } },
+          },
+        },
+      }),
+      prisma.enrollment.count({
+        where: { course: { isDeleted: false } },
+      }),
+      prisma.enrollment.count({
+        where: { status: "completed", course: { isDeleted: false } },
+      }),
+      prisma.user.count({
+        where: {
+          role: "user",
+          enrollments: { some: { course: { isDeleted: false } } },
+        },
+      }),
+      prisma.user.count({
+        where: {
+          role: "user",
+          enrollments: {
+            some: { status: "completed", course: { isDeleted: false } },
+          },
+        },
+      }),
+      prisma.learningActivity.findMany({
+        where: {
+          activityDate: { gte: weekStart, lte: todayUtc },
+          user: { role: "user" },
+        },
+        select: { activityDate: true },
+      }),
+    ]);
+
+    for (const student of recentStudents) {
+      const d = new Date(student.createdAt);
+      const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+      const bucket = monthIndex.get(key);
+      if (bucket) bucket.students += 1;
+    }
+
+    for (const enrollment of recentPaidEnrollments) {
+      const d = new Date(enrollment.createdAt);
+      const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+      const bucket = monthIndex.get(key);
+      if (bucket) bucket.revenueRaw += enrollment.course?.price || 0;
+    }
+
+    const monthlyStats = monthBuckets.map(({ name, students, revenueRaw }) => ({
+      name,
+      students,
+      revenue: parseFloat((revenueRaw / 100000).toFixed(2)),
+    }));
+
+    // Course distribution by category (percentages sum to 100 when courses exist)
+    const catCounts = new Map();
+    for (const group of courseGroups) {
+      const cat = group.category?.trim() || "Other";
+      catCounts.set(cat, (catCounts.get(cat) || 0) + group._count._all);
     }
     const PALETTE = [
       "#8B5CF6",
@@ -773,51 +863,62 @@ exports.getAnalytics = async (req, res, next) => {
       "#10B981",
       "#3B82F6",
     ];
-    const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
-    const total = sortedCats.reduce((s, [, v]) => s + v, 0) || 1;
-    const courseDistribution = sortedCats.map(([name, value], i) => ({
-      name,
-      value: Math.round((value / total) * 100),
-      color: PALETTE[i % PALETTE.length],
-    }));
+    const sortedCats = Array.from(catCounts.entries()).sort((a, b) => b[1] - a[1]);
+    const totalCategoryCourses = sortedCats.reduce((s, [, v]) => s + v, 0);
 
-    // KPI Summary (all-time)
-    const [
-      totalStudents,
-      totalCourses,
-      totalEnrollments,
-      completedEnrollments,
-    ] = await Promise.all([
-      prisma.user.count({ where: { role: "user" } }),
-      prisma.course.count({ where: { status: "approved" } }),
-      prisma.enrollment.count(),
-      prisma.enrollment.count({ where: { status: "completed" } }),
-    ]);
-    const allEnrollmentsForRevenue = await prisma.enrollment.findMany({
-      include: { course: { select: { price: true } } },
-    });
-    const totalRevenue = allEnrollmentsForRevenue.reduce(
-      (s, e) => s + (e.course?.price || 0),
-      0,
-    );
+    let courseDistribution = [];
+    if (totalCategoryCourses > 0) {
+      const withExact = sortedCats.map(([name, count], i) => {
+        const exact = (count / totalCategoryCourses) * 100;
+        const floored = Math.floor(exact);
+        return {
+          name,
+          floored,
+          remainder: exact - floored,
+          color: PALETTE[i % PALETTE.length],
+        };
+      });
+      const remainderCount =
+        100 - withExact.reduce((sum, item) => sum + item.floored, 0);
+      const byRemainder = withExact
+        .map((item, idx) => ({ idx, remainder: item.remainder }))
+        .sort((a, b) => b.remainder - a.remainder);
+      for (let i = 0; i < remainderCount; i++) {
+        withExact[byRemainder[i % byRemainder.length].idx].floored += 1;
+      }
+      courseDistribution = withExact.map(({ name, floored, color }) => ({
+        name,
+        value: floored,
+        color,
+      }));
+    }
+
+    // All-time revenue (non-dropped enrollments on non-deleted courses)
+    let totalRevenue = 0;
+    if (paidEnrollmentGroups.length > 0) {
+      const courseIds = paidEnrollmentGroups.map((g) => g.courseId);
+      const pricedCourses = await prisma.course.findMany({
+        where: { id: { in: courseIds }, isDeleted: false },
+        select: { id: true, price: true },
+      });
+      const priceMap = new Map(pricedCourses.map((c) => [c.id, c.price || 0]));
+      totalRevenue = paidEnrollmentGroups.reduce(
+        (sum, group) =>
+          sum + (priceMap.get(group.courseId) || 0) * group._count._all,
+        0,
+      );
+    }
+
     const completionRate =
       totalEnrollments > 0
-        ? Math.round((completedEnrollments / totalEnrollments) * 100)
+        ? Number(((completedEnrollments / totalEnrollments) * 100).toFixed(2))
         : 0;
-    const activeUsers = await prisma.enrollment.count({
-      where: { status: "active" },
-    });
 
-    // Engagement (weekly day-of-week enrollment counts as proxy)
-    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const weekEnrollments = await prisma.enrollment.findMany({
-      where: { createdAt: { gte: weekAgo } },
-      select: { createdAt: true },
-    });
+    // Weekly engagement (unique student LearningActivity sessions per UTC day)
     const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const dayCounts = [0, 0, 0, 0, 0, 0, 0];
-    for (const e of weekEnrollments) {
-      dayCounts[new Date(e.createdAt).getDay()]++;
+    for (const activity of weekActivities) {
+      dayCounts[new Date(activity.activityDate).getUTCDay()] += 1;
     }
     const engagementData = days.map((name, i) => ({
       name,
@@ -825,25 +926,24 @@ exports.getAnalytics = async (req, res, next) => {
       avgDuration: 0,
     }));
 
-    // Funnel (all-time)
-    const totalUsers = await prisma.user.count();
+    // Student funnel (distinct students at each stage; stays within 0-100%)
     const funnelStages = [
-      { stage: "Signups", count: totalUsers, pct: 100, color: "#3B82F6" },
+      { stage: "Signups", count: totalStudents, pct: totalStudents > 0 ? 100 : 0, color: "#3B82F6" },
       {
         stage: "Enrolled",
-        count: totalEnrollments,
+        count: enrolledStudentsCount,
         pct:
-          totalUsers > 0
-            ? parseFloat(((totalEnrollments / totalUsers) * 100).toFixed(1))
+          totalStudents > 0
+            ? parseFloat(((enrolledStudentsCount / totalStudents) * 100).toFixed(1))
             : 0,
         color: "#8B5CF6",
       },
       {
         stage: "Completed",
-        count: completedEnrollments,
+        count: completedStudentsCount,
         pct:
-          totalUsers > 0
-            ? parseFloat(((completedEnrollments / totalUsers) * 100).toFixed(1))
+          totalStudents > 0
+            ? parseFloat(((completedStudentsCount / totalStudents) * 100).toFixed(1))
             : 0,
         color: "#10B981",
       },
