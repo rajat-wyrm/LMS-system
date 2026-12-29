@@ -1,4 +1,4 @@
-import { rangeScaleFactor } from '../context/DateRangeContext';
+import { rangeScaleFactor } from '../context/dateRangeUtils';
 
 function parseTrendPercent(trend) {
   const m = String(trend).match(/([+-]?\d+(?:\.\d+)?)/);

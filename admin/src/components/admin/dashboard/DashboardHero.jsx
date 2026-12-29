@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -8,10 +8,9 @@ import {
   MdAssessment,
   MdTrendingUp,
   MdSchool,
-  MdEmojiEvents,
   MdOutlinePendingActions
 } from 'react-icons/md';
-import { useDateRange } from '../../../context/DateRangeContext';
+import { useDateRange } from '../../../context/dateRangeUtils';
 import { apiFetch } from '../../../api/config';
 
 const DashboardHero = () => {
@@ -32,7 +31,11 @@ const DashboardHero = () => {
   }, [startDate, endDate]);
 
   useEffect(() => {
-    fetchStats();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchStats();
+    });
+    return () => { active = false; };
   }, [fetchStats]);
 
   return (

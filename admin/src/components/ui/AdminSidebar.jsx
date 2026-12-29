@@ -1,8 +1,8 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { useAdminSidebar } from '../../context/AdminSidebarContext';
+import { useAdminSidebar } from '../../context/adminSidebarState';
 import { clearAdminAuth } from '../../utils/api';
 import {
   LuLayoutDashboard,
@@ -18,8 +18,6 @@ import {
   LuChevronRight,
   LuChevronLeft,
 } from 'react-icons/lu';
-
-const logo = '/logo.webp';
 
 const ACCENT = {
   Dashboard: { color: 'hsl(var(--primary))', rgb: '6,182,212' },

@@ -29,7 +29,13 @@ const Analytics = () => {
     }
   }, []);
 
-  useEffect(() => { fetchAnalytics(); }, [fetchAnalytics]);
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchAnalytics();
+    });
+    return () => { active = false; };
+  }, [fetchAnalytics]);
 
   const kpi = analyticsData?.kpiSummary;
   const heroStats = {

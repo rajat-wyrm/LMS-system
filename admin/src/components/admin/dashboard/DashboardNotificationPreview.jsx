@@ -38,7 +38,13 @@ const DashboardNotificationPreview = () => {
       setNotifications([]);
     } finally { setLoading(false); }
   }, []);
-  useEffect(() => { loadNotifications(); }, [loadNotifications]);
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadNotifications();
+    });
+    return () => { active = false; };
+  }, [loadNotifications]);
   return (
   <motion.aside
     initial={{ opacity: 0, y: 12 }}

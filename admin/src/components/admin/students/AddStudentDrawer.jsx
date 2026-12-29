@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   MdClose, MdUploadFile, MdPerson, MdEmail, MdPhone,
@@ -25,22 +25,27 @@ const AddStudentDrawer = ({ isOpen, onClose, onAdd, studentToEdit }) => {
 
   /* Pre-fill when editing */
   useEffect(() => {
-    if (studentToEdit) {
-      setForm({
-        name:       studentToEdit.name        || '',
-        email:      studentToEdit.email       || '',
-        phone:      studentToEdit.phone       || '',
-        password:   '',
-        plan:       studentToEdit.plan        || 'Pro Plan',
-        status:     studentToEdit.status      || 'Active',
-        joinedDate: studentToEdit.joinedDate  || defaultForm.joinedDate,
-        avatar:     studentToEdit.avatar      || null,
-      });
-      setAvatarPreview(studentToEdit.avatar || null);
-    } else {
-      setForm(defaultForm);
-      setAvatarPreview(null);
-    }
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      if (studentToEdit) {
+        setForm({
+          name:       studentToEdit.name        || '',
+          email:      studentToEdit.email       || '',
+          phone:      studentToEdit.phone       || '',
+          password:   '',
+          plan:       studentToEdit.plan        || 'Pro Plan',
+          status:     studentToEdit.status      || 'Active',
+          joinedDate: studentToEdit.joinedDate  || defaultForm.joinedDate,
+          avatar:     studentToEdit.avatar      || null,
+        });
+        setAvatarPreview(studentToEdit.avatar || null);
+      } else {
+        setForm(defaultForm);
+        setAvatarPreview(null);
+      }
+    });
+    return () => { active = false; };
   }, [studentToEdit, isOpen]);
 
   const handleImageUpload = (e) => {

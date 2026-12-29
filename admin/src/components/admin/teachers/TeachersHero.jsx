@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import { MdAdd, MdFileDownload, MdStar, MdTrendingUp } from 'react-icons/md';
 
