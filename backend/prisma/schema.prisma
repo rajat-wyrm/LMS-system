@@ -120,6 +120,8 @@ model Enrollment {
   user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   course           Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   completedLessons Lesson[] @relation("CompletedLessons")
+
+  @@unique([userId, courseId])
 }
 
 model Review {
@@ -289,22 +291,4 @@ enum NotificationCategory {
   SYSTEM
   PAYMENT
   MESSAGE
-}
-
-enum EnrollmentStatus {
-  active
-  completed
-  dropped
-}
-
-enum ReviewStatus {
-  pending
-  approved
-  rejected
-}
-
-enum ReviewReportStatus {
-  pending
-  reviewed
-  dismissed
 }

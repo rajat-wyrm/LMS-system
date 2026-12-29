@@ -142,7 +142,7 @@ const CourseDetails = () => {
       return;
     }
 
-    if (course.price && course.price > 0) {
+    if (Number(course.price) > 0) {
       setCheckoutOpen(true);
     } else {
       handleEnroll();
@@ -245,6 +245,9 @@ const CourseDetails = () => {
           <img
             src={getCourseImageUrl(course.thumbnail)}
             alt=""
+            onError={(e) => {
+              e.currentTarget.src = getCourseImageUrl(undefined);
+            }}
             className="w-full h-full object-cover opacity-20 blur-2xl"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/80 to-background" />
@@ -291,6 +294,9 @@ const CourseDetails = () => {
                 <img
                   src={getCourseImageUrl(course.thumbnail)}
                   alt={course.title}
+                  onError={(e) => {
+                    e.currentTarget.src = getCourseImageUrl(undefined);
+                  }}
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 flex items-center justify-center bg-background/30">
@@ -299,13 +305,13 @@ const CourseDetails = () => {
               </div>
               <div className="p-6">
                 <p className="text-3xl font-display font-bold mb-4">
-                  {course.price && course.price > 0 ? `$${course.price.toFixed(2)}` : "Free"}
-                  {course.price && course.price > 0 && (
+                  {Number(course.price) > 0 ? `$${Number(course.price).toFixed(2)}` : "Free"}
+                  {Number(course.price) > 0 && (
                     <span className="text-sm text-muted-foreground line-through font-normal ml-2">
-                      ${(course.price * 1.5).toFixed(2)}
+                      ${(Number(course.price) * 1.5).toFixed(2)}
                     </span>
                   )}
-                  {!course.price && (
+                  {!(Number(course.price) > 0) && (
                     <span className="text-sm text-muted-foreground line-through font-normal ml-2">
                       $49.99
                     </span>

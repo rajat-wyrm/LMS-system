@@ -47,3 +47,9 @@ Block Semantics:
 Raising Exceptions:
 Developers trigger exceptions manually using the raise keyword (e.g., raise ValueError("Age must be positive")). Custom exception classes inherit from the built-in Exception base class.
 
+### DEEP_DIVE_CURRICULUM_V2
+Decorators, Lambdas, Closures & Context Managers Deep Dive:
+- First-Class Functions & Closures: Functions can be passed as arguments and returned from other functions; inner functions retain enclosing scope variables (`nonlocal` enables mutating outer non-global bindings).
+- Decorators (`@decorator`): A decorator is a higher-order function wrapping another function to extend behavior (logging, auth checks, caching, timing) without changing its source code. Always apply `@functools.wraps(func)` so the wrapped function keeps its `__name__` and `__doc__`.
+- Lambda & Functional Helpers: `lambda x: x * 2` creates concise anonymous single-expression functions used inline with `sorted(..., key=...)`, `map()`, and `filter()`.
+- Context Managers (`with` statement): Guarantee cleanup (`file.close()`, DB connections, locks) even if exceptions occur, using `__enter__()` / `__exit__()` or `@contextlib.contextmanager`.

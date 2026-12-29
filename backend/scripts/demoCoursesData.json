@@ -22,35 +22,40 @@
         "title": "Introduction to Python",
         "order": 1,
         "content": "Python is a high-level interpreted programming language emphasizing readability, clean syntax, and significant indentation.",
-        "sourceDocument": "python_01_intro.txt"
+        "sourceDocument": "python_01_intro.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=rfscVS0vtbw"
       },
       {
         "id": "demo_lesson_py_02",
         "title": "Variables and Data Types",
         "order": 2,
         "content": "Dynamic typing in Python, primitive types (int, float, bool, str), and collections (lists, tuples, dicts, sets).",
-        "sourceDocument": "python_02_variables_types.txt"
+        "sourceDocument": "python_02_variables_types.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=rfscVS0vtbw"
       },
       {
         "id": "demo_lesson_py_03",
         "title": "Conditional Statements and Loops",
         "order": 3,
         "content": "Boolean logic, if-elif-else branching, while loops, for loops with range, loop-else constructs, and list comprehensions.",
-        "sourceDocument": "python_03_conditionals_loops.txt"
+        "sourceDocument": "python_03_conditionals_loops.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=u-OmVr_fT4s"
       },
       {
         "id": "demo_lesson_py_04",
         "title": "Functions and Exception Handling",
         "order": 4,
         "content": "Function definition with def, positional and keyword arguments, *args/**kwargs, try-except-else-finally blocks, and raising exceptions.",
-        "sourceDocument": "python_04_functions_exceptions.txt"
+        "sourceDocument": "python_04_functions_exceptions.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=9Os0o3wzS_I"
       },
       {
         "id": "demo_lesson_py_05",
         "title": "Object-Oriented Programming",
         "order": 5,
         "content": "Classes and instances, constructor __init__, self parameter, encapsulation, inheritance, polymorphism, and dunder methods.",
-        "sourceDocument": "python_05_oop.txt"
+        "sourceDocument": "python_05_oop.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=ZDa-Z5JzLYM"
       }
     ]
   },
@@ -77,35 +82,40 @@
         "title": "Introduction to Machine Learning",
         "order": 1,
         "content": "Definitions of machine learning, features vs targets, model parameters vs hyperparameters, and the standard ML lifecycle.",
-        "sourceDocument": "ml_01_intro.txt"
+        "sourceDocument": "ml_01_intro.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=NWONeJKn6kc"
       },
       {
         "id": "demo_lesson_ml_02",
         "title": "Supervised and Unsupervised Learning",
         "order": 2,
         "content": "Supervised regression and classification versus unsupervised clustering (K-Means, DBSCAN) and dimensionality reduction (PCA).",
-        "sourceDocument": "ml_02_supervised_unsupervised.txt"
+        "sourceDocument": "ml_02_supervised_unsupervised.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=NWONeJKn6kc"
       },
       {
         "id": "demo_lesson_ml_03",
         "title": "Training and Testing Datasets",
         "order": 3,
         "content": "Train-test splitting, validation sets, K-fold cross-validation, stratified sampling, and avoiding data leakage.",
-        "sourceDocument": "ml_03_datasets.txt"
+        "sourceDocument": "ml_03_datasets.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=fSytzGwwBVw"
       },
       {
         "id": "demo_lesson_ml_04",
         "title": "Model Evaluation",
         "order": 4,
         "content": "Quantitative evaluation metrics: MAE, MSE, RMSE, R-squared for regression; Confusion matrix, Accuracy, Precision, Recall, F1, and ROC-AUC for classification.",
-        "sourceDocument": "ml_04_evaluation.txt"
+        "sourceDocument": "ml_04_evaluation.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=Kdsp6soqA7o"
       },
       {
         "id": "demo_lesson_ml_05",
         "title": "Overfitting and Regularization",
         "order": 5,
         "content": "Bias-variance tradeoff, overfitting diagnostics, L1 Lasso weight sparsity, L2 Ridge shrinkage, and ElasticNet regularization.",
-        "sourceDocument": "ml_05_regularization.txt"
+        "sourceDocument": "ml_05_regularization.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=EuBBz3bI-aA"
       }
     ]
   },
@@ -132,35 +142,40 @@
         "title": "HTML, CSS and JavaScript Fundamentals",
         "order": 1,
         "content": "Semantic HTML5, CSS box model, Flexbox, Grid, and modern ES6+ JavaScript (let/const, arrow functions, promises, async/await).",
-        "sourceDocument": "web_01_html_css_js.txt"
+        "sourceDocument": "web_01_html_css_js.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=hdI2bqOjy3c"
       },
       {
         "id": "demo_lesson_web_02",
         "title": "Introduction to React",
         "order": 2,
         "content": "Single Page Applications, declarative UI, JSX transpilation, Virtual DOM diffing, reconciliation, and unidirectional data flow.",
-        "sourceDocument": "web_02_intro_react.txt"
+        "sourceDocument": "web_02_intro_react.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=SqcY0GlETPk"
       },
       {
         "id": "demo_lesson_web_03",
         "title": "Components and State Management",
         "order": 3,
         "content": "Functional components, React Hooks (useState, useEffect, useRef), lifting state up, and Context API.",
-        "sourceDocument": "web_03_components_state.txt"
+        "sourceDocument": "web_03_components_state.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=O6P86uwfdR0"
       },
       {
         "id": "demo_lesson_web_04",
         "title": "Node.js and Express",
         "order": 4,
         "content": "Node.js V8 runtime, event loop, libuv thread pool, Express HTTP servers, route handlers, and request/response lifecycle.",
-        "sourceDocument": "web_04_nodejs_express.txt"
+        "sourceDocument": "web_04_nodejs_express.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=TlB_eWDSMt4"
       },
       {
         "id": "demo_lesson_web_05",
         "title": "REST APIs and Middleware",
         "order": 5,
         "content": "REST architectural principles, HTTP methods, status codes, Express middleware pipelines (req, res, next), authentication, and error handling.",
-        "sourceDocument": "web_05_rest_middleware.txt"
+        "sourceDocument": "web_05_rest_middleware.txt",
+        "videoUrl": "https://www.youtube.com/watch?v=pKd0Rpw7O48"
       }
     ]
   }

@@ -30,3 +30,11 @@ Standard ML Pipeline Lifecycle:
 6. Validation and Generalization Evaluation.
 7. Deployment, Monitoring, and Model Drift Tracking.
 
+### DEEP_DIVE_CURRICULUM_V2
+Gradient Descent, Optimization & Activation Functions Deep Dive:
+- Gradient Descent Algorithm: Iterative first-order optimization that minimizes a loss function `J(w)` by updating parameters opposite the gradient: `w = w - learning_rate * grad(J(w))`.
+  - Batch Gradient Descent computes exact gradients over the entire dataset per step (stable, slow on large datasets).
+  - Stochastic Gradient Descent (SGD) updates per single sample (fast, noisy, escapes shallow local minima).
+  - Mini-Batch Gradient Descent balances speed and stability using small batches (32–256 samples).
+- Learning Rate (`alpha` / `lr`): Too small causes slow convergence; too large overshoots the minimum and diverges.
+- Feature Scaling: Standardization (`z = (x - mean) / std`, `StandardScaler`) and Normalization (`MinMaxScaler` `[0, 1]`) speed up gradient descent and are essential for distance-based models (KNN, SVM, K-Means, Neural Networks).

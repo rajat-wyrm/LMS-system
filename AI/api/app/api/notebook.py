@@ -4,7 +4,7 @@ from typing import List, Optional
 from pydantic import BaseModel
 import json
 from datetime import datetime, timezone
-from app.db.models import Notebook, User
+from app.db.models import Notebook, User, Document
 from app.db.session import get_session
 from app.vectorstore.chroma_store import ChromaStore
 from app.services.rag_service import RAGService
@@ -13,6 +13,8 @@ from app.services.course_mapping_service import (
     get_notebook_by_course,
     list_all_course_mappings
 )
+from file_processor import FileProcessor
+from langchain_core.documents import Document as LCDocument
 
 router = APIRouter()
 chroma_store = ChromaStore()
@@ -149,6 +151,54 @@ def delete_notebook(id: str, session: Session = Depends(get_session)):
     session.delete(notebook)
     session.commit()
     return {"message": "Notebook deleted"}
+
+class CourseSyncRequest(BaseModel):
+    course_id: str
+    title: Optional[str] = None
+    description: Optional[str] = None
+    source_name: str
+    content: str
+
+
+@router.post("/sync-course-content")
+def sync_course_content(req: CourseSyncRequest, session: Session = Depends(get_session)):
+    """Ensure a course notebook exists and index lesson/course text into ChromaDB."""
+    if not req.content or not req.content.strip():
+        return {"synced": False, "chunks": 0}
+
+    nb = get_or_create_course_notebook(
+        session=session,
+        course_id=req.course_id,
+        title=req.title,
+        description=req.description,
+        embedding_model="deterministic",
+    )
+
+    processor = FileProcessor(chunk_size=nb.chunk_size, chunk_overlap=nb.chunk_overlap)
+    raw_doc = LCDocument(
+        page_content=req.content.strip(),
+        metadata={"source": req.source_name, "page": 1},
+    )
+    chunks = processor.split_documents([raw_doc])
+    dyn_store = ChromaStore(model_name=nb.embedding_model)
+    dyn_store.add_documents(chunks, notebook_id=nb.id, course_id=req.course_id)
+
+    existing_doc = session.exec(
+        select(Document).where(Document.notebook_id == nb.id, Document.name == req.source_name)
+    ).first()
+    if not existing_doc:
+        session.add(
+            Document(
+                name=req.source_name,
+                file_url=f"lms://{req.course_id}/{req.source_name}",
+                notebook_id=nb.id,
+                status="indexed",
+            )
+        )
+        session.commit()
+
+    return {"synced": True, "notebook_id": nb.id, "chunks": len(chunks)}
+
 
 @router.post("/generate-title")
 def generate_title(req: TitleGenerateRequest):

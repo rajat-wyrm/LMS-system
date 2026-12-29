@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="100%" height="100%">
+  <defs>
+    <linearGradient id="sal-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#082f49"/>
+    </linearGradient>
+    <linearGradient id="sal-skin" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fcd34d"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <circle cx="60" cy="60" r="58" fill="url(#sal-bg)"/>
+  <path d="M 12 116 Q 60 80 108 116 Z" fill="#09090b"/>
+  <path d="M 44 94 Q 60 106 76 94 Z" fill="url(#sal-skin)"/>
+  <rect x="18" y="108" width="16" height="5" rx="2" fill="#94a3b8"/>
+  <ellipse cx="26" cy="110.5" rx="3.5" ry="2.2" fill="#06b6d4"/>
+  <rect x="49" y="70" width="22" height="22" fill="url(#sal-skin)"/>
+  <path d="M 36 44 Q 38 22 60 20 Q 82 22 84 44 Z" fill="#18181b"/>
+  <path d="M 38 46 Q 36 72 48 76 L 72 76 Q 84 72 82 46 Z" fill="url(#sal-skin)"/>
+  <path d="M 43 40 Q 51 38 57 41" stroke="#09090b" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M 63 41 Q 69 38 77 40" stroke="#09090b" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <!-- Blinking Eyes -->
+  <path d="M 46 46 Q 50 49 54 46" stroke="#09090b" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <path d="M 66 46 Q 70 49 74 46" stroke="#09090b" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <path d="M 60 44 L 58 56 L 63 56" stroke="#b45309" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M 52 66 Q 60 70 69 65" stroke="#78350f" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+</svg>
+

@@ -1,0 +1,40 @@
+Express.js is a fast, unopinionated, minimalist web application framework for Node.js, providing a robust middleware pipeline and routing architecture for creating scalable web servers and RESTful APIs.
+
+Express Middleware Architecture:
+Middleware functions are pipeline components executed sequentially during the lifecycle of an HTTP request.
+A standard middleware signature is `(req, res, next) => { ... }`:
+- `req`: The incoming HTTP request object (containing headers, parameters, query, and parsed body).
+- `res`: The outgoing HTTP response object (used to send JSON, status codes, or files: `res.status(200).json(...)`).
+- `next()`: Passes execution control to the subsequent middleware function in the stack. If not called, the request hangs.
+
+Types of Middleware:
+1. Application-level: Bound globally via `app.use(express.json())`, `app.use(cors())`, `app.use(morgan('dev'))`.
+2. Router-level: Bound to specific route groups using `express.Router()`.
+3. Authentication / Protection: Verifies JWT (JSON Web Tokens) or session cookies before granting access to protected routes.
+4. Error-handling Middleware: Identified by 4 parameters `(err, req, res, next) => { ... }`. Placed at the very end of the pipeline to catch unhandled errors and format centralized 500 error responses.
+
+RESTful API Best Practices:
+Representational State Transfer (REST) organizes APIs around resource URIs with standard HTTP verbs:
+- `GET /api/courses`: Retrieve a list of courses.
+- `GET /api/courses/:id`: Retrieve details for a specific course by unique ID.
+- `POST /api/courses`: Create a new course record from JSON request body.
+- `PUT /api/courses/:id`: Replace/update an entire course record.
+- `PATCH /api/courses/:id`: Partially update specific course fields.
+- `DELETE /api/courses/:id`: Remove a course resource.
+
+Standard HTTP Status Codes:
+- 200 OK: Successful request.
+- 201 Created: New resource created successfully.
+- 400 Bad Request: Client validation error (missing required parameters).
+- 401 Unauthorized: Authentication required or invalid token.
+- 403 Forbidden: Authenticated user lacks permission (e.g., student attempting admin actions).
+- 404 Not Found: Requested endpoint or resource does not exist.
+- 500 Internal Server Error: Unexpected server-side bug or database connection failure.
+
+### DEEP_DIVE_CURRICULUM_V2
+Express Security, JWT Authentication & Database Integration Deep Dive:
+- JWT Authentication Flow: On login, the backend verifies hashed passwords using `bcrypt.compare()`, signs a JWT (`jwt.sign({ id, role }, process.env.JWT_SECRET, { expiresIn: '7d' })`), and returns the token. Protected routes attach middleware calling `jwt.verify(token, secret)` to populate `req.user`.
+- Role-Based Access Control (RBAC): Middleware such as `authorize('admin')` inspects `req.user.role` and returns `403 Forbidden` if a student requests admin-only actions.
+- CORS (Cross-Origin Resource Sharing): Browser security restricts cross-port/cross-domain requests unless Express responds with explicit `Access-Control-Allow-Origin` and handles preflight `OPTIONS` requests cleanly.
+- Input Validation & Rate Limiting: Schema validators (`zod`, `joi`) validate `req.body` and `req.params` at route entry before controllers execute; `express-rate-limit` caps abusive bursts per IP window, returning `429 Too Many Requests`.
+- Prisma ORM & PostgreSQL: Prisma provides type-safe schema modeling, connection pooling (`@prisma/adapter-pg`), unique constraints (`@@unique([userId, courseId])`), and atomic `$transaction()` operations to prevent race conditions.

@@ -6,12 +6,14 @@ import {
   vi,
   beforeEach,
 } from "vitest";
+
 import {
   render,
   screen,
   fireEvent,
   waitFor,
 } from "@testing-library/react";
+
 import { tutorApi } from "@/api/tutor.api";
 
 vi.mock("@/api/tutor.api", () => ({
@@ -27,12 +29,10 @@ describe("AITutorDock", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-
     askQuestionMock.mockReset();
 
     askQuestionMock.mockResolvedValue({
       answer: "This is a mock tutor response.",
-      sources: ["Lesson Content"],
       chatId: "test-chat-id",
       courseId: "test-course-id",
     });
@@ -71,11 +71,11 @@ describe("AITutorDock", () => {
     openTutor();
 
     expect(
-      screen.getByText(/Hello! I'm your AI Tutor/i)
+      screen.getByText(/Hi! I am your AI Tutor/i)
     ).toBeInTheDocument();
 
     expect(
-      screen.getByText("Course Assistant")
+      screen.getByText(/Your learning assistant/i)
     ).toBeInTheDocument();
   });
 
@@ -95,19 +95,14 @@ describe("AITutorDock", () => {
     ).toBeInTheDocument();
 
     expect(
-      screen.getAllByText("Sources")
-    ).toHaveLength(1);
-
-    expect(
-      screen.getAllByText(/Lesson Content/)
-    ).toHaveLength(1);
-
-    expect(
       tutorApi.askQuestion
     ).toHaveBeenCalledWith(
-      "test-course-id",
       "What is this lesson about?",
-      undefined
+      expect.objectContaining({
+        courseId: "test-course-id",
+        chatId: undefined,
+        persona: "default",
+      })
     );
   });
 
@@ -146,18 +141,24 @@ describe("AITutorDock", () => {
       tutorApi.askQuestion
     ).toHaveBeenNthCalledWith(
       1,
-      "test-course-id",
       "What is React?",
-      undefined
+      expect.objectContaining({
+        courseId: "test-course-id",
+        chatId: undefined,
+        persona: "default",
+      })
     );
 
     expect(
       tutorApi.askQuestion
     ).toHaveBeenNthCalledWith(
       2,
-      "test-course-id",
       "Explain it further.",
-      "conversation-123"
+      expect.objectContaining({
+        courseId: "test-course-id",
+        chatId: "conversation-123",
+        persona: "default",
+      })
     );
 
     expect(
@@ -277,9 +278,12 @@ describe("AITutorDock", () => {
         tutorApi.askQuestion
       ).toHaveBeenNthCalledWith(
         2,
-        "test-course-id",
         "Second question",
-        "chat-123"
+        expect.objectContaining({
+          courseId: "test-course-id",
+          chatId: "chat-123",
+          persona: "default",
+        })
       );
     } finally {
       consoleSpy.mockRestore();
@@ -312,13 +316,13 @@ describe("AITutorDock", () => {
     );
 
     fireEvent.click(
-      screen.getByTitle("New conversation")
+      screen.getByRole("button", {
+        name: "New conversation",
+      })
     );
 
     expect(
-      screen.getByText(
-        /New conversation started/i
-      )
+      screen.getByText(/Hi! I am your AI Tutor/i)
     ).toBeInTheDocument();
 
     expect(
@@ -341,9 +345,12 @@ describe("AITutorDock", () => {
       tutorApi.askQuestion
     ).toHaveBeenNthCalledWith(
       2,
-      "test-course-id",
       "New question",
-      undefined
+      expect.objectContaining({
+        courseId: "test-course-id",
+        chatId: undefined,
+        persona: "default",
+      })
     );
   });
 
@@ -371,7 +378,9 @@ describe("AITutorDock", () => {
     await screen.findByText("Previous answer");
 
     fireEvent.click(
-      screen.getByTitle("Close")
+      screen.getByRole("button", {
+        name: "Close AI Tutor",
+      })
     );
 
     openTutor();
@@ -389,10 +398,13 @@ describe("AITutorDock", () => {
         tutorApi.askQuestion
       ).toHaveBeenNthCalledWith(
         2,
-        "test-course-id",
         "Follow-up question",
-        "chat-123"
+        expect.objectContaining({
+          courseId: "test-course-id",
+          chatId: "chat-123",
+          persona: "default",
+        })
       );
     });
   });
-});
+})

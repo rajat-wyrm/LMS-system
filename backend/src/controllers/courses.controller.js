@@ -1,6 +1,7 @@
-﻿const { prisma } = require("../config/db");
+const { prisma } = require("../config/db");
 const { clearCache } = require("../middlewares/cache.middleware");
 const { logAdminAction } = require("../utils/auditLogger");
+const tutorService = require("../services/tutor.service");
 
 // @desc    Get all courses (Enhanced with Unified Search, Multi-Filter & Sorting - Issue #130)
 // @route   GET /api/courses
@@ -350,6 +351,24 @@ exports.createCourse = async (req, res, next) => {
           duration: `${lessonsData.length * 20} Mins`,
         },
       });
+
+      for (const lesson of lessonsData) {
+        await tutorService.syncCourseContentToAI({
+          courseId: course.id,
+          title: course.title,
+          description: course.description,
+          sourceName: `lesson_${lesson.order}_${lesson.title.replace(/[^a-z0-9]+/gi, "_").toLowerCase()}.txt`,
+          content: `${lesson.title}\n\n${lesson.content}`,
+        });
+      }
+    } else {
+      await tutorService.syncCourseContentToAI({
+        courseId: course.id,
+        title: course.title,
+        description: course.description,
+        sourceName: "course_overview.txt",
+        content: `${course.title}\n\n${course.description}\n\n${(course.outcomes || []).join("\n")}`,
+      });
     }
 
     await clearCache("cache:/api/courses");
@@ -650,6 +669,14 @@ exports.addLesson = async (req, res, next) => {
         order: Number(order),
         courseId: req.params.courseId,
       },
+    });
+
+    await tutorService.syncCourseContentToAI({
+      courseId: course.id,
+      title: course.title,
+      description: course.description,
+      sourceName: `lesson_${lesson.order}_${lesson.title.replace(/[^a-z0-9]+/gi, "_").toLowerCase()}.txt`,
+      content: `${lesson.title}\n\n${lesson.content}`,
     });
 
     await clearCache("cache:/api/courses");

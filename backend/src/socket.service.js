@@ -15,7 +15,15 @@ const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:5174',
   process.env.CLIENT_URL,
+  process.env.ADMIN_URL,
 ].filter(Boolean);
+
+const corsOriginValidator = (origin, callback) => {
+  if (!origin || allowedOrigins.includes(origin)) {
+    return callback(null, true);
+  }
+  return callback(new Error('Not allowed by CORS'));
+};
 
 const userRoom = (userId) => `user:${userId}`;
 const roleRoom = (role) => `role:${role}`;
@@ -27,11 +35,7 @@ const roleRoom = (role) => `role:${role}`;
 const initSocket = (httpServer) => {
   io = new Server(httpServer, {
     cors: {
-      origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-        // Preserve existing dev-friendly CORS behavior used elsewhere in the app
-        callback(null, true);
-      },
+      origin: corsOriginValidator,
       credentials: true,
     },
   });
@@ -109,11 +113,25 @@ const emitToAll = (event, payload) => {
   io.emit(event, payload);
 };
 
+const closeSocket = () =>
+  new Promise((resolve) => {
+    if (!io) return resolve();
+    const currentIo = io;
+    io = null;
+    currentIo.close(() => {
+      logger.info('[socket] Socket.IO server closed.');
+      resolve();
+    });
+  });
+
 module.exports = {
   initSocket,
+  closeSocket,
   getIO,
   emitToUser,
   emitToUsers,
   emitToRole,
   emitToAll,
+  allowedOrigins,
+  corsOriginValidator,
 };
