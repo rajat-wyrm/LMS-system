@@ -1,4 +1,4 @@
-
+﻿
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiRequest } from '../../../utils/api';
 import StudentsHero from '../../../components/admin/students/StudentsHero';
@@ -41,6 +41,7 @@ const normalizeStudent = (user) => {
       ? new Date(user.createdAt).toISOString().slice(0, 10)
       : '',
     certificates: Number(user.certificates || 0),
+    streak: user.streak ?? null,
     enrollmentsCount: Number(user.enrollmentsCount ?? enrollments.length),
   };
 };
@@ -262,15 +263,42 @@ const Students = () => {
     setError(requestError.message || 'Unable to export students.');
   }
 };
-  const handleGenerateReport = () => {
-    const reportWindow = window.open('', '_blank');
+  const handleGenerateReport = async () => {
+  const reportWindow = window.open('', '_blank');
 
-    if (!reportWindow) {
-      setError('Please allow pop-ups to generate the report.');
-      return;
+  if (!reportWindow) {
+    setError('Please allow pop-ups to generate the report.');
+    return;
+  }
+
+  try {
+    setError('');
+
+    const firstResult = await apiRequest(
+      '/v1/admin/users?role=user&page=1&limit=1000'
+    );
+
+    const allUsers = Array.isArray(firstResult.data)
+      ? [...firstResult.data]
+      : [...(firstResult.data?.users || [])];
+
+    const totalPages = Number(firstResult.meta?.totalPages || 1);
+
+    for (let page = 2; page <= totalPages; page++) {
+      const result = await apiRequest(
+        `/v1/admin/users?role=user&page=${page}&limit=1000`
+      );
+
+      const pageUsers = Array.isArray(result.data)
+        ? result.data
+        : result.data?.users || [];
+
+      allUsers.push(...pageUsers);
     }
 
-    const rows = students.map((student) => `
+    const reportStudents = allUsers.map(normalizeStudent);
+
+    const rows = reportStudents.map((student) => `
       <tr>
         <td>${escapeHtml(student.name)}</td>
         <td>${escapeHtml(student.email)}</td>
@@ -281,8 +309,8 @@ const Students = () => {
       </tr>
     `).join('');
 
-    const activeCount = students.filter((s) => s.status === 'Active').length;
-    const pendingCount = students.filter((s) => s.status === 'Pending').length;
+    const count = (status) =>
+      reportStudents.filter((student) => student.status === status).length;
 
     reportWindow.document.write(`
       <!DOCTYPE html>
@@ -292,7 +320,7 @@ const Students = () => {
           <style>
             body { font-family: Arial, sans-serif; padding: 30px; color: #222; }
             h1 { margin-bottom: 5px; }
-            .summary { margin: 25px 0; display: flex; gap: 30px; }
+            .summary { margin: 25px 0; display: flex; gap: 20px; flex-wrap: wrap; }
             .summary div { padding: 15px; border: 1px solid #ddd; border-radius: 8px; }
             table { width: 100%; border-collapse: collapse; margin-top: 20px; }
             th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
@@ -304,9 +332,11 @@ const Students = () => {
           <h1>Student Management Report</h1>
           <p>Generated: ${escapeHtml(new Date().toLocaleString())}</p>
           <div class="summary">
-            <div><strong>Total Students</strong><h2>${students.length}</h2></div>
-            <div><strong>Active Students</strong><h2>${activeCount}</h2></div>
-            <div><strong>Pending Students</strong><h2>${pendingCount}</h2></div>
+            <div><strong>Total Students</strong><h2>${reportStudents.length}</h2></div>
+            <div><strong>Active Students</strong><h2>${count('Active')}</h2></div>
+            <div><strong>Pending Students</strong><h2>${count('Pending')}</h2></div>
+            <div><strong>Suspended Students</strong><h2>${count('Suspended')}</h2></div>
+            <div><strong>Inactive Students</strong><h2>${count('Inactive')}</h2></div>
           </div>
           <h2>Student Directory</h2>
           <table>
@@ -325,8 +355,13 @@ const Students = () => {
     reportWindow.document.close();
     reportWindow.focus();
     reportWindow.print();
-  };
 
+    setMessage(`Report generated for ${reportStudents.length} students.`);
+  } catch (requestError) {
+    reportWindow.close();
+    setError(requestError.message || 'Unable to generate report.');
+  }
+};
   const growth = useMemo(() => {
     if (!students.length) return '0%';
 
@@ -383,8 +418,7 @@ const Students = () => {
         }}
         onEdit={handleEdit}
         onDelete={handleDelete}
-        hasFilters={false}
-        onClearFilters={() => {}}
+
       />
 
       {showAddModal && (
@@ -399,14 +433,14 @@ const Students = () => {
           <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-5">
               <h2 className="text-xl font-bold">Student Profile</h2>
-              <button onClick={() => setProfile(null)} className="text-xl">×</button>
+              <button onClick={() => setProfile(null)} className="text-xl">Ã—</button>
             </div>
 
             <div className="space-y-3 text-sm">
               <p><strong>Name:</strong> {profile.name}</p>
               <p><strong>Email:</strong> {profile.email}</p>
               <p><strong>Status:</strong> {statusLabels[profile.status] || profile.status}</p>
-              <p><strong>Joined:</strong> {profile.createdAt ? new Date(profile.createdAt).toLocaleDateString() : '—'}</p>
+              <p><strong>Joined:</strong> {profile.createdAt ? new Date(profile.createdAt).toLocaleDateString() : 'â€”'}</p>
               <p><strong>Bio:</strong> {profile.bio || 'No bio available'}</p>
 
               <div className="pt-3 border-t border-border">

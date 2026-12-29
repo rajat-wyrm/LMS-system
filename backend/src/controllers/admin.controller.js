@@ -1,7 +1,7 @@
 const bcrypt = require("bcryptjs");
 const { prisma } = require("../config/db");
 const { logAdminAction } = require("../utils/auditLogger");
-const notificationService = require('../notification.service');
+const notificationService = require("../notification.service");
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const getTrend = (curr, prev) => {
   if (prev === 0) {
@@ -19,7 +19,7 @@ const formatRevenue = (n) => {
   return `₹${n}`;
 };
 
-// ─── Dashboard Stats ──────────────────────────────────────────────────────────
+// Dashboard Stats
 const getStudentGrowthSnapshot = async (months = 6) => {
   const rangeStart = new Date();
   rangeStart.setMonth(rangeStart.getMonth() - (months - 1));
@@ -303,7 +303,7 @@ exports.getDashboardStats = async (req, res, next) => {
   }
 };
 
-// ─── Instructors (Teachers) ───────────────────────────────────────────────────
+// Instructors (Teachers)
 // @desc    Get all instructors with stats
 // @route   GET /api/admin/instructors
 // @access  Private/Admin
@@ -402,7 +402,7 @@ exports.getInstructors = async (req, res, next) => {
   }
 };
 
-// ─── Dashboard: Top Performers ────────────────────────────────────────────────
+// Dashboard: Top Performers
 // @desc    Get top performers (top course, teacher, student)
 // @route   GET /api/admin/dashboard/top-performers
 // @access  Private/Admin
@@ -507,7 +507,7 @@ exports.getTopPerformers = async (req, res, next) => {
   }
 };
 
-// ─── Dashboard: Recent Activity ───────────────────────────────────────────────
+// Dashboard: Recent Activity
 // @desc    Get recent platform activity
 // @route   GET /api/admin/dashboard/recent-activity
 // @access  Private/Admin
@@ -707,7 +707,7 @@ exports.getStudentGrowth = async (req, res, next) => {
   }
 };
 
-// ─── Analytics Overview ───────────────────────────────────────────────────────
+// Analytics Overview
 // @desc    Get analytics data (monthly revenue, student growth, course categories)
 // @route   GET /api/admin/analytics
 // @access  Private/Admin
@@ -922,6 +922,14 @@ exports.getAdminUsers = async (req, res, next) => {
           bio: true,
           avatar: true,
           createdAt: true,
+          learningActivities: {
+            select: {
+              activityDate: true,
+            },
+            orderBy: {
+              activityDate: "desc",
+            },
+          },
           enrollments: {
             select: {
               id: true,
@@ -947,6 +955,32 @@ exports.getAdminUsers = async (req, res, next) => {
       const certificates = u.enrollments.filter(
         (e) => e.certificateApproved,
       ).length;
+      const activityDates = new Set(
+        (u.learningActivities || []).map((activity) =>
+          new Date(activity.activityDate).toISOString().slice(0, 10)
+          )
+        );
+
+      const today = new Date().toISOString().slice(0, 10);
+      const yesterdayDate = new Date();
+      yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+      const yesterday = yesterdayDate.toISOString().slice(0, 10);
+
+      let streak = 0;
+      const streakStart = activityDates.has(today)
+        ? today
+        : activityDates.has(yesterday)
+          ? yesterday
+          : null;
+
+      if (streakStart) {
+        const currentDate = new Date(`${streakStart}T00:00:00.000Z`);
+
+        while (activityDates.has(currentDate.toISOString().slice(0, 10))) {
+          streak++;
+          currentDate.setUTCDate(currentDate.getUTCDate() - 1);
+        }
+      }
       const avgProgress =
         u.enrollments.length > 0
           ? Math.round(
@@ -967,6 +1001,7 @@ exports.getAdminUsers = async (req, res, next) => {
         mentorName: activeEnrollment?.mentor || null,
         progress: avgProgress,
         certificates,
+        streak,
         enrollmentsCount: u.enrollments.length,
         enrollments: u.enrollments,
       };
@@ -1148,7 +1183,7 @@ if (enrollmentCount > 0) {
   }
 };
 
-// ─── Admin Courses ────────────────────────────────────────────────────────────
+// ─── Admin Courses ──────────────────────────────────────────────────────────────
 // @desc    Get all courses (admin, including non-approved)
 // @route   GET /api/admin/courses
 // @access  Private/Admin
@@ -1220,6 +1255,7 @@ exports.createAdminCourse = async (req, res, next) => {
       resourceId: course.id,
       details: `Created course "${course.title}"`,
     });
+
     res.status(201).json({
       success: true,
       data: {
@@ -1419,7 +1455,7 @@ exports.updateInstructor = async (req, res, next) => {
 
     const existingInstructor = await prisma.user.findFirst({
       where: { id: req.params.id, role: "instructor" },
-      select: { id: true },
+      select: { id: true, status: true },
     });
 
     if (!existingInstructor) {
@@ -1500,6 +1536,16 @@ exports.updateInstructor = async (req, res, next) => {
       details: `Updated instructor "${instructor.name}"`,
     });
 
+    if (status === "approved" && existingInstructor.status !== "Approved") {
+      await notificationService.createNotification({
+        userId: instructor.id,
+        title: "Instructor account approved",
+        message: "You're all set. You can now publish courses on the platform.",
+        category: "SYSTEM",
+        link: "/portal",
+      });
+    }
+
     res.status(200).json({ success: true, data: instructor });
   } catch (error) {
     next(error);
@@ -1545,7 +1591,8 @@ exports.deleteInstructor = async (req, res, next) => {
       action: "DELETE",
       resource: "INSTRUCTOR",
       resourceId: instructorId,
-      details: `Deleted instructor "${instructorName}"`,
+      details: `Deleted instructor "` +
+    instructorName + `"`,
     });
 
     res.status(200).json({
@@ -1806,14 +1853,24 @@ exports.updateCourseStatus = async (req, res, next) => {
         },
       });
 
-      // Audit Log
-      await logAdminAction({
-        adminId: req.user.id,
-        action: action.toUpperCase(),
-        resource: "COURSE",
-        resourceId: course.id,
-        details,
-      });
+    // Audit Log
+    await logAdminAction({
+      adminId: req.user.id,
+      action: action.toUpperCase(),
+      resource: "COURSE",
+      resourceId: course.id,
+      details,
+    });
+
+    if (changedFields.includes("status") && course.status === "approved") {
+        await notificationService.createNotification({
+          userId: course.instructorId,
+          title: "Course approved",
+          message: `Your course "${course.title}" has been approved and is now live.`,
+          category: "COURSE",
+          link: `/courses/${course.id}`,
+        });
+      }
     }
 
     res.status(200).json({ success: true, data: course });
@@ -1845,14 +1902,14 @@ exports.deleteAdminCourse = async (req, res, next) => {
     await prisma.course.delete({
       where: { id: req.params.id },
     });
-
     // Audit Log
     await logAdminAction({
       adminId: req.user.id,
       action: "DELETE",
       resource: "COURSE",
       resourceId: courseId,
-      details: `Deleted course "${courseTitle}"`,
+      details: `Deleted course "` +
+    courseTitle + `"`,
     });
 
     res.status(200).json({
@@ -1864,7 +1921,7 @@ exports.deleteAdminCourse = async (req, res, next) => {
   }
 };
 
-// ─── Certificates ─────────────────────────────────────────────────────────────
+// ─── Certificates ──────────────────────────────────────────────────────────────
 // @desc    Get all pending certificates
 // @route   GET /api/admin/certificates/pending
 // @access  Private/Admin
@@ -1901,9 +1958,21 @@ exports.approveCertificate = async (req, res, next) => {
         success: false,
         error: "Course not yet completed (progress < 100%)",
       });
+
+    if (enrollment.certificateApproved) {
+  return res.status(200).json({ success: true, data: enrollment });
+}
     const updated = await prisma.enrollment.update({
       where: { id: req.params.id },
       data: { certificateApproved: true },
+    });
+
+    await notificationService.createNotification({
+      userId: updated.userId,
+      title: "Certificate ready",
+      message: "Your course certificate has been approved and is ready to view.",
+      category: "COURSE",
+      link: `/certificate/${updated.courseId}`,
     });
     res.status(200).json({ success: true, data: updated });
   } catch (error) {

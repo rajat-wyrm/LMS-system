@@ -7,6 +7,7 @@ const pinoHttp = require("pino-http");
 const path = require("path");
 
 const logger = require("./utils/logger");
+const { createPinoHttpOptions } = require("./utils/redactUrl");
 const { errorHandler } = require("./middlewares/error.middleware");
 const setupSwagger = require("./docs/swagger");
 const redisClient = require("./services/redis.service");
@@ -39,7 +40,7 @@ app.use(compression());
 // HTTP Request Logging
 // ============================================================
 
-app.use(pinoHttp({ logger }));
+app.use(pinoHttp(createPinoHttpOptions(logger)));
 
 // ============================================================
 // Security
@@ -236,4 +237,3 @@ app.use((req, res, next) => {
 app.use(errorHandler);
 
 module.exports = app;
-

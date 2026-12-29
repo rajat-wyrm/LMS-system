@@ -79,12 +79,9 @@ const getStatusBadge = (status) => {
 
 const deriveLastActive = (student) => student.lastActive || '—';
 
+const deriveCertificates = (student) => Number(student.certificates ?? 0);
 
-const deriveCertificates = (student) =>
-  student.certificates ?? Math.max(0, Math.floor((student.progress ?? 0) / 25));
-
-const deriveStreak = (student) =>
-  student.streak ?? Math.max(1, Math.floor((student.progress ?? 0) / 12));
+const deriveStreak = (student) => student.streak ?? null;
 
 const StudentTable = ({
   students = [],
@@ -92,8 +89,6 @@ const StudentTable = ({
   onNotify,
   onEdit,
   onDelete,
-  hasFilters,
-  onClearFilters,
 }) => {
   const [activeDropdownId, setActiveDropdownId] = useState(null);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -104,6 +99,19 @@ const StudentTable = ({
   const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || 'All');
   const [courseFilter, setCourseFilter] = useState(searchParams.get('course') || 'All');
   const [sortBy, setSortBy] = useState(searchParams.get('sort') || 'newest');
+  const hasFilters =
+  Boolean(searchTerm.trim()) ||
+  statusFilter !== 'All' ||
+  courseFilter !== 'All' ||
+  sortBy !== 'newest';
+
+const handleClearFilters = () => {
+  setSearchTerm('');
+  setDebouncedSearch('');
+  setStatusFilter('All');
+  setCourseFilter('All');
+  setSortBy('newest');
+};
 
   // Search Debounce Engine
   useEffect(() => {
@@ -216,6 +224,8 @@ const StudentTable = ({
             <option value="Active">Active</option>
             <option value="Completed">Completed</option>
             <option value="Pending">Pending</option>
+            <option value="Suspended">Suspended</option>
+<option value="Inactive">Inactive</option>
           </select>
 
           {/* Sort By */}
@@ -270,7 +280,7 @@ const StudentTable = ({
                         : 'Students will appear here once they register on the platform.'
                     }
                     buttonText={hasFilters ? 'Clear Filters' : undefined}
-                    onButtonClick={onClearFilters}
+                    onButtonClick={handleClearFilters}
                   />
                 </td>
               </tr>
@@ -345,7 +355,8 @@ const StudentTable = ({
                     <div className="flex items-center gap-1.5">
                       <MdLocalFireDepartment size={16} className="text-[#F59E0B]" />
                       <span className="text-xs font-semibold admin-text-primary">
-                        {deriveStreak(student)}d
+                        {deriveStreak(student) == null || deriveStreak(student) === '' ? '—'
+                          : `${deriveStreak(student)}d`}
                       </span>
                     </div>
                   </td>

@@ -134,7 +134,6 @@ const Courses = () => {
     }
   };
 
-
 const handleClone = async (course) => {
   try {
     const copyTitle = `${course.title} (Copy)`;
