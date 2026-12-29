@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { MdEmojiEvents, MdStar, MdGroups, MdAttachMoney } from 'react-icons/md';
 import { computeRevenue, formatRevenue, formatStudents } from '../../../utils/courseUtils';

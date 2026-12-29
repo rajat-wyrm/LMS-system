@@ -163,7 +163,11 @@ const DashboardTopPerformers = () => {
   }, []);
 
   useEffect(() => {
-    fetchPerformers();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchPerformers();
+    });
+    return () => { active = false; };
   }, [fetchPerformers]);
 
   return (

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MdRefresh, MdSearch } from 'react-icons/md';
 import { apiRequest } from '../../../utils/api';
 import StudentsHero from '../../../components/admin/students/StudentsHero';
@@ -39,7 +39,13 @@ const Students = () => {
     } finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { loadStudents(); }, [loadStudents]);
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadStudents();
+    });
+    return () => { active = false; };
+  }, [loadStudents]);
 
   const visibleStudents = useMemo(() => {
     const term = query.trim().toLowerCase();

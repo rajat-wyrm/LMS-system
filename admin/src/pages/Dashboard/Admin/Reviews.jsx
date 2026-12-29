@@ -1,58 +1,12 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   MdSearch, MdStar, MdStarBorder, MdThumbUp, MdThumbDown,
   MdDelete, MdReply, MdClose, MdFilterList, MdFlag,
-  MdVerified, MdTrendingUp, MdRateReview, MdAutoAwesome,
-  MdFileDownload, MdDateRange, MdSummarize, MdInsights,
+  MdVerified, MdRateReview, MdAutoAwesome,
+  MdFileDownload, MdDateRange, MdInsights,
   MdArrowUpward, MdArrowDownward,
 } from 'react-icons/md';
-
-/* ─────────────────────────────────────────────
-   ANIMATED PARTICLES
-───────────────────────────────────────────── */
-function Particles() {
-  const particles = useRef(
-    Array.from({ length: 28 }, (_, i) => ({
-      id: i,
-      x: Math.random() * 100,
-      y: Math.random() * 100,
-      size: Math.random() * 3 + 1,
-      duration: Math.random() * 12 + 8,
-      delay: Math.random() * 6,
-      opacity: Math.random() * 0.4 + 0.1,
-    }))
-  );
-
-  return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none rounded-[28px]">
-      {particles.current.map((p) => (
-        <motion.div
-          key={p.id}
-          className="absolute rounded-full bg-white"
-          style={{
-            left: `${p.x}%`,
-            top: `${p.y}%`,
-            width: p.size,
-            height: p.size,
-            opacity: p.opacity,
-          }}
-          animate={{
-            y: [0, -30, 0],
-            opacity: [p.opacity, p.opacity * 2.5, p.opacity],
-            scale: [1, 1.4, 1],
-          }}
-          transition={{
-            duration: p.duration,
-            delay: p.delay,
-            repeat: Infinity,
-            ease: 'easeInOut',
-          }}
-        />
-      ))}
-    </div>
-  );
-}
 
 /* ─────────────────────────────────────────────
    KPI CARD
@@ -383,7 +337,7 @@ const Reviews = () => {
   const [replyTarget, setReplyTarget] = useState(null);
   const [showDate, setShowDate]       = useState(false);
   const [showAI, setShowAI]           = useState(false);
-  const [dateLabel, setDateLabel]     = useState('Last 30 Days');
+  const [dateLabel]                 = useState('Last 30 Days');
 
   /* KPI derivations */
   const totalReviews  = reviews.length;

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MdClose } from 'react-icons/md';
 import CourseDrawer from '../../../components/admin/courses/CourseDrawer';
@@ -38,7 +38,11 @@ const Courses = () => {
   }, []);
 
   useEffect(() => {
-    fetchCourses();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchCourses();
+    });
+    return () => { active = false; };
   }, [fetchCourses]);
 
   useEffect(() => {

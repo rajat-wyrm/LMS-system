@@ -1,10 +1,10 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-
-export const ADMIN_SIDEBAR_STORAGE_KEY = 'admin-sidebar-collapsed';
-export const SIDEBAR_WIDTH_EXPANDED = 280;
-export const SIDEBAR_WIDTH_COLLAPSED = 84;
-
-const AdminSidebarContext = createContext(null);
+import { useCallback, useMemo, useState } from 'react';
+import {
+  ADMIN_SIDEBAR_STORAGE_KEY,
+  AdminSidebarContext,
+  SIDEBAR_WIDTH_COLLAPSED,
+  SIDEBAR_WIDTH_EXPANDED,
+} from './adminSidebarState';
 
 function readCollapsedFromStorage() {
   try {
@@ -16,7 +16,7 @@ function readCollapsedFromStorage() {
 
 export function AdminSidebarProvider({ children }) {
   const [collapsed, setCollapsed] = useState(readCollapsedFromStorage);
-const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const setCollapsedPersisted = useCallback((value) => {
     setCollapsed(value);
     try {
@@ -37,13 +37,14 @@ const [mobileOpen, setMobileOpen] = useState(false);
       return next;
     });
   }, []);
-  const toggleMobileSidebar = useCallback(() => {
-  setMobileOpen((prev) => !prev);
-}, []);
 
-const closeMobileSidebar = useCallback(() => {
-  setMobileOpen(false);
-}, []);
+  const toggleMobileSidebar = useCallback(() => {
+    setMobileOpen((prev) => !prev);
+  }, []);
+
+  const closeMobileSidebar = useCallback(() => {
+    setMobileOpen(false);
+  }, []);
 
   const sidebarWidth = collapsed ? SIDEBAR_WIDTH_COLLAPSED : SIDEBAR_WIDTH_EXPANDED;
 
@@ -63,12 +64,4 @@ const closeMobileSidebar = useCallback(() => {
   return (
     <AdminSidebarContext.Provider value={value}>{children}</AdminSidebarContext.Provider>
   );
-}
-
-export function useAdminSidebar() {
-  const ctx = useContext(AdminSidebarContext);
-  if (!ctx) {
-    throw new Error('useAdminSidebar must be used within AdminSidebarProvider');
-  }
-  return ctx;
 }

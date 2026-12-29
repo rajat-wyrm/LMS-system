@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MdClose, MdEmail, MdPhone, MdDateRange, MdSchool, MdHistory, MdWorkspacePremium, MdAccessTime, MdPerson } from 'react-icons/md';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';

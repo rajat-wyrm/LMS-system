@@ -1,7 +1,6 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import { MdCheck } from 'react-icons/md';
-import { useTheme } from '../../../../context/ThemeProvider';
+import { useTheme } from '../../../../context/themeContext';
 import { ACCENT_PRESETS } from '../constants';
 import SettingsToggle from '../SettingsToggle';
 

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { exportToCSV } from '../../../utils/export';
 import { apiRequest } from '../../../utils/api';
 
@@ -48,7 +48,11 @@ const Teachers = () => {
   };
 
   useEffect(() => {
-    loadTeachers();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadTeachers();
+    });
+    return () => { active = false; };
   }, []);
 
   const filteredTeachers = useMemo(

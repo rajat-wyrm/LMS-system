@@ -1,4 +1,3 @@
-import React from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { MdLibraryBooks } from 'react-icons/md';
 import CourseCard from './CourseCard';

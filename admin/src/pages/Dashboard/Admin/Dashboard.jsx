@@ -1,4 +1,3 @@
-import React from 'react';
 import DashboardHero from '../../../components/admin/dashboard/DashboardHero';
 import DashboardKpiRow from '../../../components/admin/dashboard/DashboardKpiRow';
 import DashboardQuickActions from '../../../components/admin/dashboard/DashboardQuickActions';

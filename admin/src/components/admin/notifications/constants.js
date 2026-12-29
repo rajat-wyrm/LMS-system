@@ -85,13 +85,4 @@ export const PRIMARY_FILTERS = [
 
 export const TIMELINE_ORDER = ['Today', 'Yesterday', 'This Week', 'Earlier'];
 
-const buildNotif = (overrides) => ({
-  read: false,
-  pinned: false,
-  archived: false,
-  responseMinutes: 12,
-  timelineGroup: 'Today',
-  ...overrides,
-});
-
 export const initialNotifications = [];

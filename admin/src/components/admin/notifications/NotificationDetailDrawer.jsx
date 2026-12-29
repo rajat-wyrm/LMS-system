@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import { MdClose, MdMarkEmailRead } from 'react-icons/md';
 import { CATEGORY_META, PRIORITY_META } from './constants';

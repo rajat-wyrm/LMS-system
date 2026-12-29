@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import {
   MdPeople, MdSchool, MdLibraryBooks, MdAttachMoney,
   MdTrendingUp, MdTrendingDown,
 } from 'react-icons/md';
-import { useDateRange } from '../../../context/DateRangeContext';
+import { useDateRange } from '../../../context/dateRangeUtils';
 import { apiFetch } from '../../../api/config';
 
 const CARD_DEFS = [
@@ -80,7 +80,13 @@ const DashboardKpiRow = () => {
     }
   }, [startDate, endDate]);
 
-  useEffect(() => { fetchStats(); }, [fetchStats]);
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchStats();
+    });
+    return () => { active = false; };
+  }, [fetchStats]);
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">

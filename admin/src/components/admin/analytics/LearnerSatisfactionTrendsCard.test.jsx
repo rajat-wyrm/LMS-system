@@ -213,7 +213,8 @@ describe('LearnerSatisfactionTrendsCard — card container (Task 3.1)', () => {
 // Requirements: 3.1, 3.3, 3.5, 9.2
 
 import { fireEvent } from '@testing-library/react';
-import { MetricSelector, METRIC_OPTIONS } from './LearnerSatisfactionTrendsCard';
+import { MetricSelector } from './LearnerSatisfactionTrendsCard';
+import { METRIC_OPTIONS } from './learnerSatisfactionUtils';
 
 describe('MetricSelector — unit tests (Task 5)', () => {
   it('renders four metric selector buttons', () => {
@@ -404,8 +405,8 @@ describe('MetricSelector — PBT: aria-pressed invariant (Task 5.1)', () => {
 import {
   SatisfactionTooltip,
   ComparisonLegend,
-  METRICS,
 } from './LearnerSatisfactionTrendsCard';
+import { METRICS } from './learnerSatisfactionUtils';
 
 // Helper: within a specific container, find all elements with text
 // Used to avoid "multiple elements" errors when periodA === periodB labels
@@ -728,7 +729,7 @@ describe('ComparisonLegend — PBT: shows both period labels (Task 10.2)', () =>
     fc.assert(
       fc.property(
         fc.constantFrom(...periodBOptions),
-        (periodBLabel) => {
+        () => {
           const { unmount } = render(
             <LearnerSatisfactionTrendsCard
               satisfactionData={comparisonMockData}
@@ -1214,7 +1215,7 @@ describe('LearnerSatisfactionTrendsCard — chart fade transition (Task 11.1)', 
   });
 
   it('chart-content motion.div key changes when activeFilter changes', () => {
-    const { rerender } = render(
+    render(
       <LearnerSatisfactionTrendsCard satisfactionData={mockData} isLoading={false} />
     );
 

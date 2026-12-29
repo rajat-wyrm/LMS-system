@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import { MdWarningAmber, MdDeleteForever } from 'react-icons/md';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';

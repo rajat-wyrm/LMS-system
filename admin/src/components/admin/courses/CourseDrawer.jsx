@@ -1,25 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  MdClose, MdUploadFile, MdBook, MdTitle, MdDescription,
+  MdClose, MdBook, MdTitle, MdDescription,
   MdLayers, MdCategory, MdTimer, MdLanguage, MdPerson,
-  MdAttachMoney, MdLocalOffer, MdSchool, MdAssignment,
-  MdCheckCircle, MdOutlineFiberManualRecord, MdSearch,
-  MdRefresh, MdErrorOutline, MdInsertDriveFile, MdMovie
+  MdAssignment, MdCheckCircle, MdOutlineFiberManualRecord, MdSearch
 } from 'react-icons/md';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
 
 // Level Options
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
-
-// Static fallback teachers
-const DEFAULT_TEACHERS = [
-  { id: 1, name: 'Salman Khan' },
-  { id: 2, name: 'Virat Kohli' },
-  { id: 3, name: 'Sachin Tendulkar' },
-  { id: 4, name: 'Anushka Sharma' },
-  { id: 5, name: 'Katrina Kaif' }
-];
 
 const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initialTeachers = [], categories = [] }) => {
   const panelRef = useFocusTrap(isOpen, onClose);
@@ -45,7 +34,6 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
     avatar: null
   });
 
-  const [avatarPreview, setAvatarPreview] = useState(null);
   const [searchTeacherQuery, setSearchTeacherQuery] = useState('');
   const [isTeacherDropdownOpen, setIsTeacherDropdownOpen] = useState(false);
   const teacherDropdownRef = useRef(null);
@@ -53,30 +41,37 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
   // ── GitHub Issue #105: Upload Progress Indicator & Retry State ──
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
-  const [uploadError, setUploadError] = useState(null);
-  const [uploadFileType, setUploadFileType] = useState(''); // 'image', 'video', 'pdf'
   const [uploadedFileName, setUploadedFileName] = useState('');
-  const [lastSelectedFile, setLastSelectedFile] = useState(null);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem('lms_teachers_data');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setTeachers(parsed);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      try {
+        const stored = localStorage.getItem('lms_teachers_data');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setTeachers(parsed);
+          }
         }
+      } catch (e) {
+        console.error("Failed to load teachers for course dropdown:", e);
       }
-    } catch (e) {
-      console.error("Failed to load teachers for course dropdown:", e);
-    }
+    });
+    return () => { active = false; };
   }, [isOpen]);
 
   useEffect(() => {
     if (teachers.length > 0 && !courseToEdit && !form.teacher) {
-      setForm(prev => ({ ...prev, teacher: teachers[0].name }));
+      let active = true;
+      Promise.resolve().then(() => {
+        if (active) setForm(prev => (prev.teacher ? prev : { ...prev, teacher: teachers[0].name }));
+      });
+      return () => { active = false; };
     }
-  }, [teachers, courseToEdit]);
+    return undefined;
+  }, [teachers, courseToEdit, form.teacher]);
 
   // Handle outside click to close searchable teacher dropdown
   useEffect(() => {
@@ -90,54 +85,56 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
   }, []);
 
   useEffect(() => {
-    if (courseToEdit) {
-      setForm({
-        title: courseToEdit.title || '',
-        slug: courseToEdit.slug || (courseToEdit.title ? courseToEdit.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') : ''),
-        shortDesc: courseToEdit.shortDesc || courseToEdit.description || '',
-        fullDesc: courseToEdit.fullDesc || courseToEdit.description || '',
-        level: courseToEdit.level || 'Beginner',
-        category: courseToEdit.category || '',
-        duration: courseToEdit.hours || courseToEdit.duration || '',
-        language: courseToEdit.language || 'English',
-       status: courseToEdit.status || (courseToEdit.active ? 'approved' : 'pending'),
-        teacher: courseToEdit.teacher || (courseToEdit.mentorName || 'Salman Khan'),
-        price: courseToEdit.price || '499',
-        discountPrice: courseToEdit.discountPrice || '299',
-        lessons: courseToEdit.lessons || '15',
-        projects: courseToEdit.projects || '3',
-        certificate: courseToEdit.certificate !== undefined ? courseToEdit.certificate : true,
-        visibility: courseToEdit.visibility || 'Public',
-        featured: courseToEdit.featured !== undefined ? courseToEdit.featured : false,
-        avatar: courseToEdit.avatar || null
-      });
-      setAvatarPreview(courseToEdit.avatar || null);
-    } else {
-      setForm({
-        title: '',
-        slug: '',
-        shortDesc: '',
-        fullDesc: '',
-        level: 'Beginner',
-        category: '',
-        duration: '',
-        language: 'English',
-        status: 'approved',
-        teacher: teachers[0]?.name || '',
-        price: '',
-        discountPrice: '',
-        lessons: '',
-        projects: '',
-        certificate: true,
-        visibility: 'Public',
-        featured: false,
-        avatar: null
-      });
-      setAvatarPreview(null);
-    }
-    setUploadProgress(0);
-    setIsUploading(false);
-    setUploadError(null);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      if (courseToEdit) {
+        setForm({
+          title: courseToEdit.title || '',
+          slug: courseToEdit.slug || (courseToEdit.title ? courseToEdit.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') : ''),
+          shortDesc: courseToEdit.shortDesc || courseToEdit.description || '',
+          fullDesc: courseToEdit.fullDesc || courseToEdit.description || '',
+          level: courseToEdit.level || 'Beginner',
+          category: courseToEdit.category || '',
+          duration: courseToEdit.hours || courseToEdit.duration || '',
+          language: courseToEdit.language || 'English',
+          status: courseToEdit.status || (courseToEdit.active ? 'approved' : 'pending'),
+          teacher: courseToEdit.teacher || (courseToEdit.mentorName || 'Salman Khan'),
+          price: courseToEdit.price || '499',
+          discountPrice: courseToEdit.discountPrice || '299',
+          lessons: courseToEdit.lessons || '15',
+          projects: courseToEdit.projects || '3',
+          certificate: courseToEdit.certificate !== undefined ? courseToEdit.certificate : true,
+          visibility: courseToEdit.visibility || 'Public',
+          featured: courseToEdit.featured !== undefined ? courseToEdit.featured : false,
+          avatar: courseToEdit.avatar || null
+        });
+      } else {
+        setForm({
+          title: '',
+          slug: '',
+          shortDesc: '',
+          fullDesc: '',
+          level: 'Beginner',
+          category: '',
+          duration: '',
+          language: 'English',
+          status: 'approved',
+          teacher: teachers[0]?.name || '',
+          price: '',
+          discountPrice: '',
+          lessons: '',
+          projects: '',
+          certificate: true,
+          visibility: 'Public',
+          featured: false,
+          avatar: null
+        });
+      }
+      setUploadProgress(0);
+      setIsUploading(false);
+    });
+    return () => { active = false; };
   }, [courseToEdit, isOpen, teachers]);
 
   useEffect(() => {
@@ -165,26 +162,13 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
     }));
   };
 
-  // ── Simulated File Upload with Progress Bar & Retry logic ──
+  // ── Simulated File Upload with Progress Bar ──
   const processFileUpload = (file) => {
     if (!file) return;
 
-    setLastSelectedFile(file);
     setUploadedFileName(file.name);
-    setUploadError(null);
     setIsUploading(true);
     setUploadProgress(0);
-
-    // Identify file type (Images, Videos, PDFs)
-    if (file.type.startsWith('image/')) {
-      setUploadFileType('image');
-    } else if (file.type.startsWith('video/')) {
-      setUploadFileType('video');
-    } else if (file.type === 'application/pdf') {
-      setUploadFileType('pdf');
-    } else {
-      setUploadFileType('file');
-    }
 
     // Simulate progress event
     let currentProgress = 0;
@@ -199,7 +183,6 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
         if (file.type.startsWith('image/')) {
           const reader = new FileReader();
           reader.onloadend = () => {
-            setAvatarPreview(reader.result);
             setForm(prev => ({ ...prev, avatar: reader.result }));
           };
           reader.readAsDataURL(file);
@@ -213,17 +196,9 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
     const file = e.target.files[0];
     if (file) {
       if (file.size > 15 * 1024 * 1024) { // Max 15MB for media/PDF
-        setUploadError("File size exceeds 15MB limit.");
         return;
       }
       processFileUpload(file);
-    }
-  };
-
-  // Retry function for issue #105 requirement
-  const handleRetryUpload = () => {
-    if (lastSelectedFile) {
-      processFileUpload(lastSelectedFile);
     }
   };
 
@@ -241,17 +216,6 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
       'from-emerald-500 via-teal-500 to-green-400',
       'from-purple-600 via-violet-500 to-pink-500'
     ];
-    const categoryIcons = {
-      'DSA': '🔢',
-      'Web Development': '⚛️',
-      'Mobile Development': '📱',
-      'AI/ML': '🧠',
-      'DevOps': '☁️',
-      'Programming Languages': '💻'
-    };
-
-    const gradient = courseToEdit?.gradient || null;
-    const icon = courseToEdit?.icon || null;
 
     const savedCourse = {
       ...courseToEdit,
@@ -273,14 +237,10 @@ const CourseDrawer = ({ isOpen, onClose, onSave, courseToEdit, teachers: initial
       status: submissionStatus,
       active: submissionStatus === 'approved',
       teacher: form.teacher,
-      price: form.price || '499',
-      discountPrice: form.discountPrice || '299',
-      gradient: courseToEdit?.gradient || gradients[0],
-      icon: courseToEdit?.icon || '📚',
       price: form.price || 0,
       discountPrice: form.discountPrice || 0,
-      gradient,
-      icon,
+      gradient: courseToEdit?.gradient || gradients[0],
+      icon: courseToEdit?.icon || '📚',
       avatar: form.avatar,
       rating: courseToEdit?.rating || 0,
       students: courseToEdit?.students || 0,
