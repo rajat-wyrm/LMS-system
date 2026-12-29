@@ -46,8 +46,8 @@ export function normalizeCourse(c, index = 0) {
     teacher,
     revenue,
     thumbnail: merged.thumbnail ?? merged.avatar ?? null,
-    gradient: merged.gradient || seed.gradient,
-    icon: merged.icon || seed.icon,
+    gradient: merged.gradient || 'from-blue-600 to-indigo-600',
+    icon: merged.icon || 'BookOpen',
     active: merged.active ?? merged.status === 'approved',
   };
 }

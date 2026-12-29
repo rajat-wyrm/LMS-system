@@ -1,0 +1,24 @@
+Single Page Applications (SPAs) are modern web applications that load a single initial HTML shell (`index.html`) and dynamically rewrite the document as the user navigates, without requesting entire new pages from the web server.
+
+Single Page Application Architecture:
+1. Client-Side Routing: Instead of the browser making a full HTTP GET request to the server on every navigation link click, client-side routing libraries (e.g., React Router v6) intercept URL changes.
+   - HTML5 History API: Leverages `window.history.pushState()` and `popstate` events to update the browser URL bar and manage browser back/forward buttons without triggering a full page reload.
+   - Core React Router Components:
+     - `<BrowserRouter>`: Synchronizes the UI with the browser URL.
+     - `<Routes>` and `<Route path="/courses/:id" element={<CoursePlayer />} />`: Matches the URL pathname to specific page components.
+     - `<Link to="/courses">`: Accessible navigation anchor preventing browser reload.
+     - `useNavigate()`: Programmatic navigation hook (`navigate('/dashboard')`).
+     - `useParams()`: Accesses dynamic route parameters (e.g., extracting course `id`).
+
+Performance Optimization in SPAs:
+- Code Splitting: By default, single page apps bundle all JavaScript into a single large file. Using `React.lazy()` and `<Suspense fallback={<Loader />}>`, applications split code into dynamic chunks loaded only when the user visits that specific page.
+- Optimistic UI Updates: Updating the client state immediately upon user action (e.g., toggling a like button or marking a lesson complete) before receiving the server API response, delivering instant responsiveness.
+- Asset Bundling with Vite: Vite uses native ES modules (ESM) in development for instant server start and lightning-fast Hot Module Replacement (HMR), and Rollup for production builds.
+
+### DEEP_DIVE_CURRICULUM_V2
+SPA Routing, Code Splitting & Error Resilience Deep Dive:
+- Client-Side Routing Mechanics: React Router intercepts link clicks (`<Link to="/courses/123">`) and updates browser URL via the HTML5 History API (`window.history.pushState`) without making a full HTML page request to the server.
+- Dynamic Parameters & Query Strings: `useParams()` extracts URL segments (`/courses/:id`), while `useSearchParams()` reads and writes query filters (`?q=python&level=Beginner`).
+- Protected Routes & Auth Guards: Wrapper components check JWT/auth context (`isAuthenticated`, `user.role`) and redirect unauthenticated visitors via `<Navigate to="/login" replace />`.
+- Code Splitting & Lazy Loading: `const AdminAnalytics = React.lazy(() => import('./Analytics'))` paired with `<Suspense fallback={<Spinner />}>` splits large JavaScript bundles into on-demand chunks for fast initial loads.
+- Error Boundaries: Class components implementing `getDerivedStateFromError()` and `componentDidCatch()` isolate unexpected React render exceptions so the entire app displays a safe fallback UI instead of crashing to a blank screen.

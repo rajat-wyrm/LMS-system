@@ -1,0 +1,28 @@
+React Hooks (introduced in React 16.8) allow developers to manage local reactive state, lifecycle side effects, context, and memoization in functional components without writing complex ES6 class components.
+
+Core Built-in React Hooks:
+1. `useState`: Declares a local reactive state variable and an updater function: `const [count, setCount] = useState(0);`. Calling `setCount` schedules a re-render of the component with the updated value. State updates are asynchronous and batched.
+2. `useEffect`: Manages side effects (data fetching, DOM mutations, browser timers, event listeners) that occur after rendering:
+   - Dependency Array `[]`: If omitted, runs after every render. If empty `[]`, runs once when the component mounts. If containing variables `[id, user]`, runs whenever those values change.
+   - Cleanup Function: Returning a function from `useEffect` (`return () => clearInterval(...)`) executes before the component unmounts or before the effect re-runs, preventing memory leaks.
+3. `useContext`: Subscribes to React Context without props drilling, allowing deep descendant components to read shared global values (e.g., current authenticated user, UI theme, shopping cart).
+4. `useRef`: Creates a persistent mutable object `{ current: value }` whose value persists across renders without triggering a re-render when mutated. Commonly used to access underlying HTML DOM nodes directly (e.g., focusing an input, measuring element dimensions) or storing timer IDs.
+5. `useMemo` & `useCallback` (Performance Optimization):
+   - `useMemo`: Caches and memoizes the result of an expensive calculation between renders: `const cachedVal = useMemo(() => computeHeavy(data), [data]);`.
+   - `useCallback`: Memoizes a callback function definition between renders, preventing unnecessary child re-renders when passing functions as props: `const handleClick = useCallback(() => { ... }, []);`.
+
+Rules of Hooks:
+1. Only call Hooks at the top level of functional components or custom hooks. Do NOT call Hooks inside loops, conditions, or nested functions to ensure React preserves hook order across renders.
+2. Only call Hooks from React function components or custom Hooks starting with `use`.
+
+### DEEP_DIVE_CURRICULUM_V2
+Advanced React Hooks (`useRef`, `useMemo`, `useCallback`, `useReducer`) & Pitfalls:
+- Rules of Hooks: Call Hooks ONLY at the top level of React functional components or custom Hooks (never inside `if`, `for`, or nested callbacks) so React preserves hook call order across renders.
+- `useEffect` Dependency Array & Stale Closures:
+  - `useEffect(fn, [])` runs once after mount (plus cleanup on unmount).
+  - `useEffect(fn, [id])` re-runs whenever `id` changes, running the previous cleanup first.
+  - Missing dependencies cause **stale closures** reading outdated state; updating state unconditionally inside `useEffect` without proper deps causes infinite re-render loops.
+- `useRef`: Returns `{ current: initialValue }` persisting across renders WITHOUT triggering a re-render when mutated. Ideal for DOM focus/video refs (`videoRef.current`), timers, and tracking previous values.
+- `useMemo` vs `useCallback`: `useMemo(() => expensiveCalc(a, b), [a, b])` caches a computed **value**; `useCallback(() => handleClick(id), [id])` caches a **function reference** to keep child `React.memo` optimizations intact.
+- `useReducer`: Ideal replacement for `useState` when managing multi-field state transitions via pure `(state, action) => newState` reducer logic.
+- Custom Hooks: Extracting stateful logic into `useSTT`, `useVoicePipeline`, or `useDebounce` shares behavior cleanly across components.

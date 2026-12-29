@@ -1,0 +1,25 @@
+HTML5 (HyperText Markup Language 5) is the core standard markup language that structures the World Wide Web.
+HTML defines the document tree and content architecture for web browsers, crawlers, and assistive technologies.
+Modern HTML5 eliminates meaningless "div soup" by introducing semantic elements:
+- <header>: Represents introductory content or navigation links.
+- <nav>: Contains navigation menus and landmark navigation links.
+- <main>: Holds the primary, unique content of the body document (used only once per page).
+- <section>: Groups thematically related content with a heading.
+- <article>: Represents self-contained, independently distributable compositions (e.g., blog posts, cards).
+- <aside>: Defines tangential side content, sidebars, or callouts.
+- <footer>: Contains author info, copyright, sitemap, and contact details.
+
+Why Semantic HTML5 is critical:
+1. Search Engine Optimization (SEO): Search engine crawlers (Googlebot) parse semantic tags to understand content hierarchy, headings, and key information, ranking pages higher.
+2. Web Accessibility (a11y) & Screen Readers: Assistive screen readers utilize semantic tags and ARIA landmarks to allow visually impaired users to jump directly to main content or navigate headers.
+3. Form Validation: Modern HTML5 includes native validation attributes (required, pattern, min, max, type="email", type="number", type="date") without requiring heavy JavaScript validation.
+4. Multimedia: Native <video>, <audio>, and <picture> elements stream media directly in modern browsers without third-party plugins. Canvas and SVG elements provide resolution-independent 2D and vector graphics.
+5. Storage APIs: HTML5 provides Client Storage mechanisms including localStorage (persistent key-value storage), sessionStorage (tab-lifetime storage), and IndexedDB for complex client-side databases.
+
+### DEEP_DIVE_CURRICULUM_V2
+HTML5 Forms, Validation & Accessibility Deep Dive:
+- Native Form Controls & Validation: Semantic input types (`email`, `url`, `number`, `date`, `password`) paired with attributes like `required`, `minlength`, `pattern`, and `autocomplete` enforce browser-level validation before JavaScript runs.
+- Label Association: Connecting `<label for="email">` to `<input id="email">` improves click targets and lets screen readers announce field purpose accurately.
+- ARIA (Accessible Rich Internet Applications): Attributes such as `aria-label`, `aria-live="polite"`, `aria-expanded`, and `role` provide assistive context when building dynamic widgets like modals, tabs, and AI tutor docks.
+- Script Loading Performance (`defer` vs `async`): Standard `<script>` blocks HTML parsing. Adding `defer` downloads scripts in parallel and executes them in order right before `DOMContentLoaded`. Adding `async` downloads in parallel and executes immediately when ready, ideal for independent analytics scripts.
+- Meta Tags & SEO: `<meta name="description">`, `<meta name="viewport" content="width=device-width, initial-scale=1.0">`, and Open Graph tags optimize search engine snippets and mobile responsiveness.
