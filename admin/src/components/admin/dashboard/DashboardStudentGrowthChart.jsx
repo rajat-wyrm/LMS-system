@@ -52,7 +52,11 @@ const DashboardStudentGrowthChart = () => {
   }, []);
 
   useEffect(() => {
-    fetchGrowth();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchGrowth();
+    });
+    return () => { active = false; };
   }, [fetchGrowth]);
 
   const GrowthIcon = growthUp ? MdTrendingUp : MdTrendingDown;

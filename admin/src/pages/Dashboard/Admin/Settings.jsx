@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import SettingsHero from '../../../components/admin/settings/SettingsHero';
@@ -57,9 +57,12 @@ const Settings = () => {
   const notifStatus = computeNotificationStatus(notifPrefs);
 
   useEffect(() => {
-    if (tabFromUrl && VALID_TABS.has(tabFromUrl)) {
-      setActiveTab(tabFromUrl);
-    }
+    if (!tabFromUrl || !VALID_TABS.has(tabFromUrl)) return undefined;
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setActiveTab(tabFromUrl);
+    });
+    return () => { active = false; };
   }, [tabFromUrl]);
 
   const showToast = useCallback((message) => {

@@ -20,6 +20,11 @@ const askQuestionSchema = z.object({
       .trim()
       .min(1, 'Chat ID cannot be empty')
       .optional(),
+    persona: z
+      .string()
+      .trim()
+      .max(60)
+      .optional(),
   }),
 });
 

@@ -17,7 +17,7 @@ const Courses = () => {
   const [sortBy, setSortBy] = useState("Most Popular");
   const [showFilters, setShowFilters] = useState(false);
   
-  const [dbCourses, setDbCourses] = useState<any[]>([]);
+  const [dbCourses, setDbCourses] = useState<CourseData[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => { setQuery(params.get("q") ?? ""); }, [params]);
@@ -45,7 +45,7 @@ const Courses = () => {
     const result = dbCourses.filter((c) => {
       const instructorName = typeof c.instructor === 'object' ? c.instructor?.name : (c.instructor || '');
       if (query && !`${c.title} ${instructorName} ${c.category}`.toLowerCase().includes(query.toLowerCase())) return false;
-      if (selLevels.length && !selLevels.includes(c.level as any)) return false;
+      if (selLevels.length && !selLevels.includes(String(c.level || ""))) return false;
       if (selTopics.length && !selTopics.includes(c.category)) return false;
       return true;
     });

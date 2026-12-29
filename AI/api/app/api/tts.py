@@ -2,6 +2,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
+from typing import Optional
 from pydantic import BaseModel
 
 from app.services.tts_service import generate_audio
@@ -11,6 +12,8 @@ router = APIRouter()
 
 class TTSRequest(BaseModel):
     text: str
+    persona: Optional[str] = "default"
+    voice_id: Optional[str] = None
 
 
 @router.post("/tts/generate")
@@ -19,7 +22,11 @@ async def create_audio(request: TTSRequest):
         raise HTTPException(status_code=400, detail="Text cannot be empty")
 
     try:
-        audio_path = await generate_audio(request.text)
+        audio_path = await generate_audio(
+            request.text,
+            voice_id=request.voice_id,
+            persona=request.persona or "default",
+        )
 
         return {
             "audio_url": f"/api/audio/{audio_path.name}",

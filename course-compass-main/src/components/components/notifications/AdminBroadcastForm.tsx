@@ -51,10 +51,11 @@ export const AdminBroadcastForm = () => {
       setMessage("");
       setLink("");
       setRoles([]);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
       toast({
         title: "Broadcast failed",
-        description: err?.response?.data?.error || "Something went wrong.",
+        description: apiErr?.response?.data?.error || "Something went wrong.",
         variant: "destructive",
       });
     } finally {

@@ -1,0 +1,30 @@
+Modern JavaScript (ES6 / ECMAScript 6+ / ES2015+) is the universal, multi-paradigm programming language of the modern web, running inside Google Chrome V8 and browser engines. Core features of modern ES6 JavaScript include block-scoped let and const, arrow functions, closures, array methods, and Promises.
+
+Variable Scoping & Declarations:
+- `var`: Function-scoped, hoisted to the top with `undefined`. Susceptible to accidental global leakage and variable re-declaration bugs. Avoid in modern code.
+- `let`: Block-scoped variable suitable for values that change over time (e.g., loops, toggles). Cannot be re-declared in the same block. Subject to Temporal Dead Zone (TDZ).
+- `const`: Block-scoped immutable binding for variables that should not be reassigned. Note: Object and Array properties declared with `const` can still be mutated (`obj.key = val`). Always default to `const`, and use `let` only when reassignment is strictly required.
+
+Functions & Arrow Functions:
+- Arrow Functions `() => {}`: Provide clean, concise syntax, implicit returns for single-line expressions, and lexical `this` binding (inheriting `this` from the enclosing lexical scope, eliminating `.bind(this)`).
+- Closures: A closure is the combination of a function bundled together with references to its surrounding lexical state. Inner functions retain access to outer function scope even after the outer function has finished executing. Closures enable data encapsulation, private variables, and factory functions.
+
+Array Functional Methods:
+- `.map()`: Transforms each array element and returns a new array of identical length without mutating original.
+- `.filter()`: Evaluates a boolean predicate and returns a new array containing only matching elements.
+- `.reduce()`: Accumulates array elements into a single aggregate value (number, object, or grouped array).
+- Modern Operators: Spread syntax (`...arr`, `...obj`), Rest parameters (`...args`), Destructuring (`const { name, age } = user;`), Optional Chaining (`user?.profile?.avatar`), Nullish Coalescing (`value ?? defaultValue`).
+
+Asynchronous JavaScript & Concurrency:
+- Event Loop & Concurrency Model: JavaScript executes on a single-threaded concurrency model coordinated by the call stack, Web APIs, and the event loop queue.
+- Promises: An object representing the eventual completion (resolve) or failure (reject) of an asynchronous operation (States: pending, fulfilled, rejected).
+- `async / await`: Syntactic sugar built on Promises, allowing asynchronous code to be written and debugged like synchronous code with standard `try / catch` blocks.
+
+### DEEP_DIVE_CURRICULUM_V2
+JavaScript Internals, Hoisting, `this` & Async Concurrency Deep Dive:
+- Execution Context & Hoisting: Before running a script, V8 creates an execution context in two phases: Creation Phase (allocates memory; `var` initialized to `undefined`, function declarations hoisted completely, `let`/`const` placed in Temporal Dead Zone until assignment) and Execution Phase.
+- Closures Deep Dive: Whenever an outer function creates a nested function that references outer variables, the JavaScript engine preserves that lexical environment in heap memory even after the outer call stack frame pops. Practical uses: debouncing, data privacy, currying, and React Hook state tracking.
+- `this` Binding Rules: Inside regular functions, `this` depends on the call-site (`obj.method()` binds `this` to `obj`; standalone call binds `undefined` in strict mode). `.call(ctx, a, b)`, `.apply(ctx, [a, b])`, and `.bind(ctx)` explicitly lock `this`. Arrow functions never bind their own `this`—they inherit it lexically.
+- Prototypal Inheritance: Every JS object has an internal `[[Prototype]]` chain terminating at `Object.prototype`. ES6 `class` and `extends` are clean syntax over constructor functions and prototype delegation.
+- Microtasks vs Macrotasks: `Promise.then()`, `catch()`, and `await` continuations run in the **Microtask Queue** immediately after the current synchronous stack clears, strictly ahead of **Macrotask Queue** timers (`setTimeout`, `setInterval`).
+- Promise Combinators: `Promise.all([])` resolves when all succeed (fails fast on first rejection); `Promise.allSettled([])` waits for every outcome cleanly; `Promise.race([])` settles with whichever finishes first.

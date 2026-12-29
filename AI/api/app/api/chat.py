@@ -17,6 +17,7 @@ class ChatCreate(BaseModel):
 class QuestionRequest(BaseModel):
     question: str
     source_names: Optional[List[str]] = None
+    persona: Optional[str] = None
 
 class QuestionResponse(BaseModel):
     answer: str
@@ -83,7 +84,8 @@ def ask_question(chat_id: str, req: QuestionRequest, session: Session = Depends(
         course_id=getattr(notebook, "course_id", None),
         chat_history=history,
         source_names=req.source_names,
-        use_reranking=notebook.use_reranking
+        use_reranking=notebook.use_reranking,
+        persona=req.persona,
     )
     
     # Save messages
@@ -112,7 +114,8 @@ def ask_course_question(course_id: str, req: QuestionRequest, session: Session =
         course_id=course_id,
         chat_history=[],
         source_names=req.source_names,
-        use_reranking=notebook.use_reranking
+        use_reranking=notebook.use_reranking,
+        persona=req.persona,
     )
 
     return CourseQuestionResponse(

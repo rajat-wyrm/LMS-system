@@ -24,27 +24,34 @@ export function useGlobalSearch() {
   useEffect(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
 
+    let active = true;
     const trimmed = query.trim();
     if (!trimmed) {
-      setResults([]);
-      setLoading(false);
-      return undefined;
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setResults([]);
+        setLoading(false);
+      });
+      return () => { active = false; };
     }
 
-    setLoading(true);
+    Promise.resolve().then(() => {
+      if (active) setLoading(true);
+    });
     timerRef.current = setTimeout(async () => {
       try {
         const sources = sourcesRef.current || await refreshSources();
         const found = searchGlobal(trimmed, sources);
-        setResults(found);
+        if (active) setResults(found);
       } catch {
-        setResults([]);
+        if (active) setResults([]);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }, DEBOUNCE_MS);
 
     return () => {
+      active = false;
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, [query, refreshSources]);

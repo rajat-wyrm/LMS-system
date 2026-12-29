@@ -13,15 +13,20 @@ import {
   RefreshCw,
   Wifi,
   WifiOff,
+  Sparkles,
+  BookOpen,
+  BrainCircuit,
+  PenTool,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 import { courseApi } from "@/api/course.api";
+import { tutorApi } from "@/api/tutor.api";
 import { useAuth } from "@/store/AuthContext";
 import { toast } from "sonner";
 
 import AITutorDock from "@/components/tutor/AITutorDock";
-import useAudioAnalyser from "@/hooks/useAudioAnalyser";
-import TutorAvatar from "@/components/tutor/TutorAvatar";
 
 import {
   getSyncQueue,
@@ -30,20 +35,53 @@ import {
   mergeLocalAndServerEnrollment,
 } from "@/utils/progressSync";
 
+interface PlayerLesson {
+  id: string;
+  title: string;
+  content?: string;
+  videoUrl?: string;
+  order: number;
+}
+
+interface PlayerCourse {
+  id: string;
+  title: string;
+  description?: string;
+  category?: string;
+  celebrityTeacher?: string;
+  lessons: PlayerLesson[];
+}
+
+interface PlayerEnrollment {
+  progress?: number;
+  status?: string;
+  completedLessons?: Array<{ id: string }>;
+  lastWatchedLessonId?: string;
+  playbackPositions?: Record<string, number>;
+  certificateApproved?: boolean;
+}
+
+interface QuizQuestionItem {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation?: string;
+}
+
+interface PracticeEvalResult {
+  score?: number;
+  feedback?: string;
+  strengths?: string[];
+  improvements?: string[];
+  [key: string]: unknown;
+}
+
 export default function CoursePlayer() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
 
-  const [videoElement, setVideoElement] =
-    useState<HTMLVideoElement | null>(null);
-
-  const { volume, isAudioAvailable } =
-    useAudioAnalyser(videoElement);
-
-  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
-
-  const [course, setCourse] = useState<any>(null);
-  const [enrollment, setEnrollment] = useState<any>(null);
+  const [course, setCourse] = useState<PlayerCourse | null>(null);
+  const [enrollment, setEnrollment] = useState<PlayerEnrollment | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isMarkingComplete, setIsMarkingComplete] = useState(false);
@@ -61,9 +99,57 @@ export default function CoursePlayer() {
 
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  const [question, setQuestion] = useState("");
-  const [aiAnswer, setAiAnswer] = useState("");
-  const [isAskingAI, setIsAskingAI] = useState(false);
+  const [quizQuestions, setQuizQuestions] = useState<QuizQuestionItem[]>([]);
+  const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
+  const [quizSubmitted, setQuizSubmitted] = useState(false);
+  const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
+
+  const [practiceAnswer, setPracticeAnswer] = useState("");
+  const [practiceResult, setPracticeResult] = useState<PracticeEvalResult | null>(null);
+  const [isEvaluating, setIsEvaluating] = useState(false);
+  const [teachRequest, setTeachRequest] = useState<{ id: number; prompt: string } | null>(null);
+  const [activeTab, setActiveTab] = useState<"notes" | "quiz" | "practice">("notes");
+
+  useEffect(() => {
+    setQuizQuestions([]);
+    setQuizAnswers({});
+    setQuizSubmitted(false);
+    setPracticeAnswer("");
+    setPracticeResult(null);
+  }, [activeLessonIndex, id]);
+
+  const handleGenerateQuiz = async () => {
+    if (!id || isGeneratingQuiz) return;
+    setIsGeneratingQuiz(true);
+    setQuizSubmitted(false);
+    setQuizAnswers({});
+    try {
+      const topic = activeLesson?.title || course?.title || "Course Fundamentals";
+      const quiz = await tutorApi.generateCourseQuiz(id, topic, 3);
+      setQuizQuestions(Array.isArray(quiz?.questions) ? quiz.questions : []);
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      toast.error(apiErr?.response?.data?.message || "Unable to generate quiz right now.");
+    } finally {
+      setIsGeneratingQuiz(false);
+    }
+  };
+
+  const handleEvaluatePractice = async () => {
+    if (!id || !practiceAnswer.trim() || isEvaluating) return;
+    setIsEvaluating(true);
+    setPracticeResult(null);
+    try {
+      const promptQuestion = `Explain the key concepts covered in: ${activeLesson?.title || course?.title || "this lesson"}`;
+      const result = await tutorApi.evaluateAssignment(id, promptQuestion, practiceAnswer.trim());
+      setPracticeResult(result);
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      toast.error(apiErr?.response?.data?.message || "Unable to evaluate your answer right now.");
+    } finally {
+      setIsEvaluating(false);
+    }
+  };
   // Sync queue to backend
 
 
@@ -94,7 +180,7 @@ export default function CoursePlayer() {
       if (res.data.success) {
         const updated = res.data.data;
 
-        setEnrollment((prev: any) =>
+        setEnrollment((prev: PlayerEnrollment | null) =>
           prev
             ? {
                 ...prev,
@@ -164,7 +250,7 @@ export default function CoursePlayer() {
         const c = courseRes.data.data;
 
         c.lessons = [...(c.lessons || [])].sort(
-          (a: any, b: any) => a.order - b.order
+          (a: PlayerLesson, b: PlayerLesson) => a.order - b.order
         );
 
         setCourse(c);
@@ -212,7 +298,7 @@ export default function CoursePlayer() {
 
       if (lastId) {
         const idx = course.lessons.findIndex(
-          (l: any) => l.id === lastId
+          (l: PlayerLesson) => l.id === lastId
         );
 
         if (idx !== -1) {
@@ -237,7 +323,7 @@ export default function CoursePlayer() {
 
       saveSyncQueue(id, queue);
 
-      setEnrollment((prev: any) =>
+      setEnrollment((prev: PlayerEnrollment | null) =>
         prev
           ? {
               ...prev,
@@ -260,7 +346,7 @@ export default function CoursePlayer() {
 
     if (
       !updatedCompletedLessons.some(
-        (l: any) => l.id === activeLesson.id
+        (l: { id: string }) => l.id === activeLesson.id
       )
     ) {
       updatedCompletedLessons.push({
@@ -277,7 +363,7 @@ export default function CoursePlayer() {
           )
         : 0;
 
-    setEnrollment((prev: any) =>
+    setEnrollment((prev: PlayerEnrollment | null) =>
       prev
         ? {
             ...prev,
@@ -320,7 +406,7 @@ export default function CoursePlayer() {
       queue.playbackPositions[activeLesson.id] = currentTime;
 
       saveSyncQueue(id, queue);
-      setEnrollment((prev: any) => {
+      setEnrollment((prev: PlayerEnrollment | null) => {
         if (!prev) return null;
 
         const positions =
@@ -405,7 +491,7 @@ export default function CoursePlayer() {
   }
 
   const completedLessonIds = new Set(
-    enrollment?.completedLessons?.map((l: any) => l.id) || []
+    enrollment?.completedLessons?.map((l: { id: string }) => l.id) || []
   );
 
   const isCurrentCompleted = completedLessonIds.has(
@@ -413,16 +499,6 @@ export default function CoursePlayer() {
   );
 
   const isFullyCompleted = enrollment?.progress === 100;
-
-  // Tutor Avatar state
-  const tutorState =
-    isVideoPlaying &&
-    (!isAudioAvailable || volume > 0.04)
-      ? "speaking"
-      : "idle";
-
-  const useFallbackAnimation =
-    isVideoPlaying && !isAudioAvailable;
 
   // Render video according to URL
   const renderVideo = (url?: string) => {
@@ -435,18 +511,12 @@ export default function CoursePlayer() {
     ) {
       return (
         <video
-          ref={(element) => {
-            videoRef.current = element;
-            setVideoElement(element);
-          }}
+          ref={videoRef}
           controls
           className="w-full h-full bg-black"
           src={url}
           onTimeUpdate={handleTimeUpdate}
           onLoadedMetadata={handleLoadedMetadata}
-          onPlay={() => setIsVideoPlaying(true)}
-          onPause={() => setIsVideoPlaying(false)}
-          onEnded={() => setIsVideoPlaying(false)}
         >
           Your browser does not support the video tag.
         </video>
@@ -553,98 +623,271 @@ export default function CoursePlayer() {
           </div>
         )}
       </div>
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden h-[calc(100vh-130px)]">
-        {/* Left: Player Area */}
-        <div className="flex-1 overflow-y-auto flex flex-col bg-black/5 relative pb-20">
-          {/* Video Container */}
-          <div className="w-full aspect-video bg-black flex items-center justify-center relative shrink-0">
-            {activeLesson?.videoUrl ? (
-              renderVideo(activeLesson.videoUrl)
-            ) : (
-              <div className="text-center text-muted-foreground">
-                <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
-
-                <p>No video available for this lesson.</p>
-
-                <p className="text-xs mt-1 opacity-70">
-                  Please read the content below.
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Lesson Content */}
-          <div className="p-6 lg:p-10 max-w-4xl mx-auto w-full flex-1 mb-20">
-            <div className="flex items-start justify-between gap-4 mb-6">
-              <div>
-                <h2 className="font-display font-bold text-2xl md:text-3xl mb-2 flex items-center gap-3">
-                  {activeLesson?.order}.{" "}
-                  {activeLesson?.title || "Welcome"}
-
-                  {isCurrentCompleted && (
-                    <span
-                      className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-green-500/20 text-green-500"
-                      title="Completed"
-                    >
-                      <Check className="w-4 h-4" />
-                    </span>
-                  )}
-                </h2>
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden lg:h-[calc(100vh-65px)]">
+        {/* Left: Main Learning Workspace */}
+        <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-background">
+          <div className="flex-1 overflow-y-auto">
+            {/* Cinema Video Stage */}
+            <div className="bg-zinc-950/90 border-b border-border/60 px-4 lg:px-8 py-5">
+              <div className="w-full max-w-4xl mx-auto aspect-video rounded-xl overflow-hidden border border-white/10 bg-black shadow-2xl flex items-center justify-center">
+                {activeLesson?.videoUrl ? (
+                  renderVideo(activeLesson.videoUrl)
+                ) : (
+                  <div className="text-center text-muted-foreground p-8">
+                    <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                    <p className="text-sm font-medium">No video available for this lesson.</p>
+                    <p className="text-xs mt-1 opacity-70">
+                      Read the lesson notes below or ask your AI Tutor.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 
-            <div className="prose prose-invert max-w-none text-muted-foreground">
-              {activeLesson?.content ? (
-                <div className="whitespace-pre-wrap">
-                  {activeLesson.content}
+            {/* Lesson Header + Workspace Tabs */}
+            <div className="max-w-4xl mx-auto w-full px-5 lg:px-8 py-6 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-1.5">
+                    <span>Lesson {activeLessonIndex + 1} of {course.lessons.length}</span>
+                    {isCurrentCompleted && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-green-500/15 text-green-500 px-2 py-0.5 text-[11px] font-semibold">
+                        <Check className="w-3 h-3" /> Completed
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="font-display font-bold text-2xl md:text-3xl text-foreground leading-tight">
+                    {activeLesson?.order}. {activeLesson?.title || "Welcome"}
+                  </h2>
                 </div>
-              ) : (
-                <p className="italic opacity-50">
-                  No additional notes provided for this lesson.
-                </p>
+
+                {activeLesson && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTeachRequest({
+                        id: Date.now(),
+                        prompt: `Teach and explain ${activeLesson.title} clearly.`,
+                      })
+                    }
+                    className="btn-primary shrink-0 inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl shadow-sm"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Teach This Lesson
+                  </button>
+                )}
+              </div>
+
+              {/* Tab Switcher */}
+              <div className="flex flex-wrap gap-2 border-b border-border pb-3">
+                {[
+                  { id: "notes", label: "Lesson Notes", icon: BookOpen },
+                  { id: "quiz", label: "AI Quiz", icon: BrainCircuit },
+                  { id: "practice", label: "Practice Lab", icon: PenTool },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveTab(item.id as "notes" | "quiz" | "practice")}
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all border ${
+                        active
+                          ? "bg-primary/15 text-primary border-primary/40 shadow-sm"
+                          : "bg-card/40 text-muted-foreground border-border/60 hover:text-foreground hover:bg-muted/40"
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {activeTab === "notes" && (
+                <div className="rounded-xl border border-border/70 bg-card/40 p-6 space-y-5">
+                  {activeLesson?.content ? (
+                    <div className="prose prose-invert max-w-none text-sm leading-relaxed text-foreground/90 whitespace-pre-wrap">
+                      {activeLesson.content}
+                    </div>
+                  ) : (
+                    <p className="text-sm italic text-muted-foreground">
+                      No additional notes provided for this lesson.
+                    </p>
+                  )}
+
+                  {Array.isArray(course.outcomes) && course.outcomes.length > 0 && (
+                    <div className="pt-4 border-t border-border/50">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2.5">
+                        Course Learning Outcomes
+                      </p>
+                      <ul className="grid sm:grid-cols-2 gap-2">
+                        {course.outcomes.map((outcome: string, oIdx: number) => (
+                          <li
+                            key={oIdx}
+                            className="flex items-start gap-2 text-xs text-muted-foreground bg-background/50 border border-border/50 rounded-lg p-2.5"
+                          >
+                            <Check className="w-3.5 h-3.5 text-secondary shrink-0 mt-0.5" />
+                            <span>{outcome}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === "quiz" && (
+                <div className="rounded-xl border border-border/70 bg-card/40 p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-base font-bold">Lesson Knowledge Check</h3>
+                      <p className="text-xs text-muted-foreground">
+                        Course-grounded MCQs for {activeLesson?.title || "this lesson"}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleGenerateQuiz}
+                      disabled={isGeneratingQuiz}
+                      className="btn-primary px-4 py-2 rounded-lg text-xs font-semibold disabled:opacity-50"
+                    >
+                      {isGeneratingQuiz ? "Generating..." : quizQuestions.length > 0 ? "Regenerate Quiz" : "Generate Quiz"}
+                    </button>
+                  </div>
+
+                  {quizQuestions.length === 0 ? (
+                    <p className="text-xs text-muted-foreground py-4">
+                      Click <strong>Generate Quiz</strong> above to test your understanding of this lesson.
+                    </p>
+                  ) : (
+                    <div className="space-y-4 pt-2">
+                      {quizQuestions.map((q, qIdx) => {
+                        const opts = typeof q.options === "string" ? q.options.split("|") : Array.isArray(q.options) ? q.options : [];
+                        return (
+                          <div key={q.id || qIdx} className="rounded-lg border border-border/70 bg-background/70 p-4 space-y-2.5">
+                            <p className="text-sm font-medium">
+                              {qIdx + 1}. {q.question_text}
+                            </p>
+                            <div className="space-y-1.5">
+                              {opts.map((opt: string, oIdx: number) => {
+                                const selected = quizAnswers[qIdx] === oIdx;
+                                const isCorrect = Number(q.correct_option) === oIdx;
+                                let highlight = "border-border hover:border-primary/40";
+                                if (quizSubmitted) {
+                                  if (isCorrect) highlight = "border-green-500 bg-green-500/10";
+                                  else if (selected) highlight = "border-red-500 bg-red-500/10";
+                                } else if (selected) {
+                                  highlight = "border-primary bg-primary/10";
+                                }
+
+                                return (
+                                  <button
+                                    key={oIdx}
+                                    type="button"
+                                    disabled={quizSubmitted}
+                                    onClick={() => setQuizAnswers((prev) => ({ ...prev, [qIdx]: oIdx }))}
+                                    className={`w-full text-left text-xs px-3 py-2.5 rounded-md border transition-colors ${highlight}`}
+                                  >
+                                    {opt}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {quizSubmitted && q.explanation && (
+                              <p className="text-xs text-muted-foreground pt-2 border-t border-border/40">
+                                {q.explanation}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+
+                      {!quizSubmitted ? (
+                        <button
+                          type="button"
+                          onClick={() => setQuizSubmitted(true)}
+                          className="btn-primary px-5 py-2 rounded-lg text-xs font-semibold"
+                        >
+                          Check Answers
+                        </button>
+                      ) : (
+                        <p className="text-sm font-semibold text-primary">
+                          Score: {quizQuestions.filter((q, idx) => Number(q.correct_option) === quizAnswers[idx]).length} / {quizQuestions.length}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === "practice" && (
+                <div className="rounded-xl border border-border/70 bg-card/40 p-6 space-y-4">
+                  <div>
+                    <h3 className="text-base font-bold">Practice Concept Evaluation</h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Write a short explanation of &ldquo;{activeLesson?.title || course.title}&rdquo; and receive course-grounded feedback.
+                    </p>
+                  </div>
+                  <textarea
+                    value={practiceAnswer}
+                    onChange={(e) => setPracticeAnswer(e.target.value)}
+                    placeholder="Write your explanation here..."
+                    className="w-full min-h-28 p-3.5 rounded-lg border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleEvaluatePractice}
+                    disabled={!practiceAnswer.trim() || isEvaluating}
+                    className="btn-primary px-4 py-2 rounded-lg text-xs font-semibold disabled:opacity-50"
+                  >
+                    {isEvaluating ? "Evaluating..." : "Evaluate Answer"}
+                  </button>
+                  {practiceResult && (
+                    <div className="mt-2 p-4 rounded-lg border border-primary/30 bg-primary/5 space-y-1.5 text-sm">
+                      <p className="font-semibold text-primary">Score: {practiceResult.score ?? 0} / 10</p>
+                      <p className="text-xs text-foreground leading-relaxed">{practiceResult.feedback}</p>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           </div>
-          {/* AI Tutor */}
-          <div className="p-6 lg:p-10 max-w-4xl mx-auto w-full border-t border-border">
-            <h3 className="text-xl font-bold mb-3">AI Course Tutor</h3>
-            <p className="text-sm text-muted-foreground mb-4">
-              Ask questions about this course and get help from your AI Tutor.
-            </p>
-            <textarea
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ask something about this course..."
-              className="w-full min-h-24 p-3 rounded-lg border border-border bg-background"
-            />
-            <button
-              onClick={handleAskAI}
-              disabled={!question.trim() || isAskingAI}
-              className="btn-primary mt-3 px-5 py-2 rounded-lg disabled:opacity-50"
-            >
-              {isAskingAI ? "Thinking..." : "Ask AI"}
-            </button>
-            {aiAnswer && (
-              <div className="mt-5 p-4 rounded-lg border border-border bg-muted/30">
-                <h4 className="font-semibold mb-2">AI Tutor's Answer</h4>
-                <p className="whitespace-pre-wrap text-sm">{aiAnswer}</p>
-              </div>
-            )}
-          </div>
-          {/* Action Footer */}
+
+          {/* Non-overlapping Pinned Footer */}
           {enrollment && activeLesson && (
-            <div className="absolute bottom-0 left-0 right-0 p-4 bg-background border-t border-border flex justify-between items-center shadow-lg">
-              <div className="text-sm text-muted-foreground">
-                Lesson {activeLessonIndex + 1} of{" "}
-                {course.lessons.length}
+            <div className="shrink-0 px-6 py-3 bg-card/90 backdrop-blur border-t border-border flex flex-wrap justify-between items-center gap-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={activeLessonIndex === 0}
+                  onClick={() => setActiveLessonIndex((prev) => Math.max(0, prev - 1))}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-border text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-40"
+                >
+                  <ChevronLeft className="w-4 h-4" /> Previous
+                </button>
+                <span className="text-xs text-muted-foreground px-2">
+                  Lesson {activeLessonIndex + 1} / {course.lessons.length}
+                </span>
+                <button
+                  type="button"
+                  disabled={activeLessonIndex >= course.lessons.length - 1}
+                  onClick={() => setActiveLessonIndex((prev) => Math.min(course.lessons.length - 1, prev + 1))}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-border text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-40"
+                >
+                  Next <ChevronRight className="w-4 h-4" />
+                </button>
               </div>
-              <button 
+
+              <button
+                type="button"
                 onClick={handleMarkComplete}
                 disabled={isCurrentCompleted || isMarkingComplete}
-                className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-medium transition-all ${
+                className={`flex items-center gap-2 px-5 py-2 rounded-lg text-xs font-semibold transition-all ${
                   isCurrentCompleted
-                    ? "bg-green-500/10 text-green-500 border border-green-500/20 cursor-default"
-                    : "btn-primary shadow-md hover:shadow-lg"
+                    ? "bg-green-500/15 text-green-500 border border-green-500/30 cursor-default"
+                    : "btn-primary shadow-sm hover:shadow-md"
                 }`}
               >
                 {isMarkingComplete ? (
@@ -653,65 +896,48 @@ export default function CoursePlayer() {
                   <Check className="w-4 h-4" />
                 ) : null}
 
-                {isCurrentCompleted
-                  ? "Completed"
-                  : "Mark as Complete"}
+                {isCurrentCompleted ? "Completed" : "Mark as Complete"}
               </button>
             </div>
           )}
         </div>
-        {/* Right: Sidebar Syllabus */}
-        <div className="w-full lg:w-[350px] border-l border-border bg-muted/5 flex flex-col shrink-0 h-full">
-          {course?.instructor?.name ? (
-            <div className="p-5 border-b border-border shrink-0 bg-primary/5">
-              <h4 className="text-xs font-semibold text-secondary uppercase tracking-wider mb-2">
-                Course Instructor
-              </h4>
 
-              <div className="flex items-center gap-3">
-                <img
-                  src={`https://ui-avatars.com/api/?name=${encodeURIComponent(
-                    course.instructor.name
-                  )}&background=8B5CF6&color=fff&bold=true`}
-                  alt={course.instructor.name}
-                  className="w-10 h-10 rounded-full object-cover border-2 border-secondary"
-                />
-
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold truncate text-foreground">
-                    {course.instructor.name}
-                  </p>
-
-                  <p className="text-xs text-muted-foreground">
-                    Assigned from the database
-                  </p>
-                </div>
-
-                <TutorAvatar
-                  state={tutorState}
-                  mouthLevel={volume}
-                  fallbackAnimation={useFallbackAnimation}
-                  name={enrollment?.mentor || "Virtual Mentor"}
-                />
-              </div>
+        {/* Right: Clean Sidebar Syllabus */}
+        <div className="w-full lg:w-[340px] border-t lg:border-t-0 lg:border-l border-border bg-card/20 flex flex-col shrink-0 h-full overflow-hidden">
+          <div className="p-4 border-b border-border shrink-0 bg-primary/5 flex items-center gap-3">
+            <img
+              src={`https://ui-avatars.com/api/?name=${encodeURIComponent(
+                course.celebrityTeacher || course?.instructor?.name || "AI Tutor"
+              )}&background=8B5CF6&color=fff&bold=true`}
+              alt={course.celebrityTeacher || course?.instructor?.name || "Instructor"}
+              className="w-10 h-10 rounded-full object-cover border-2 border-secondary shrink-0"
+            />
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] font-semibold text-secondary uppercase tracking-wider">
+                Course Mentor
+              </p>
+              <p className="text-sm font-semibold truncate text-foreground">
+                {course.celebrityTeacher || course?.instructor?.name || "AI Course Tutor"}
+              </p>
             </div>
-          ) : null}
-          <div className="p-5 border-b border-border shrink-0">
-            <h3 className="font-display font-bold text-lg mb-1">
-              Course Content
-            </h3>
-
-            <p className="text-xs text-muted-foreground">
-              {course.lessons.length} lessons
-            </p>
           </div>
-          <div className="flex-1 overflow-y-auto p-3 space-y-2">
+
+          <div className="px-4 py-3.5 border-b border-border shrink-0 flex items-center justify-between">
+            <div>
+              <h3 className="font-display font-bold text-sm">Course Content</h3>
+              <p className="text-xs text-muted-foreground">
+                {completedLessonIds.size} of {course.lessons.length} completed
+              </p>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-3 pb-24 space-y-1.5">
             {course.lessons.length === 0 ? (
               <div className="text-center p-6 text-sm text-muted-foreground">
                 No lessons available yet.
               </div>
             ) : (
-              course.lessons.map((lesson: any, i: number) => {
+              course.lessons.map((lesson: PlayerLesson, i: number) => {
                 const isActive = activeLessonIndex === i;
                 const isCompleted = completedLessonIds.has(lesson.id);
                 return (
@@ -757,7 +983,13 @@ export default function CoursePlayer() {
             )}
           </div>
         </div>
-        <AITutorDock />
+        <AITutorDock
+          courseId={course.id}
+          courseTitle={course.title}
+          celebrityTeacher={course.celebrityTeacher}
+          activeLessonTitle={activeLesson?.title}
+          teachRequest={teachRequest}
+        />
       </div>
     </div>
   );

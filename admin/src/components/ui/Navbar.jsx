@@ -1,7 +1,7 @@
-import React, { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { MdWbSunny, MdNightsStay } from 'react-icons/md';
 import { LuMenu } from 'react-icons/lu';
-import { useTheme } from '../../context/ThemeProvider';
+import { useTheme } from '../../context/themeContext';
 import GlobalSearch from './navbar/GlobalSearch';
 import DateRangePicker from './navbar/DateRangePicker';
 import ProfileDropdown from './navbar/ProfileDropdown';

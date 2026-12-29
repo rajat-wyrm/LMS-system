@@ -33,7 +33,7 @@ export const courseApi = {
   updateCourse: (id: string, data: Partial<CourseData>) => API.put(`/courses/${id}`, data),
   deleteCourse: (id: string) => API.delete(`/courses/${id}`),
   // Enrollment
-  enrollInCourse: (courseId: string, data?: { mentor: string }) => API.post(`/enrollments/${courseId}`, data),
+  enrollInCourse: (courseId: string, data?: { mentor: string }) => API.post(`/enrollments/${courseId}`, data ?? {}),
   unenrollFromCourse: (courseId: string) => API.delete(`/enrollments/${courseId}`),
   getMyEnrollments: () => API.get("/enrollments"),
   getEnrollmentByCourse: (courseId: string) => API.get(`/enrollments/${courseId}`),

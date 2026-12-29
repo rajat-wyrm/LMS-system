@@ -1,0 +1,37 @@
+Node.js is an open-source, cross-platform runtime environment built on Google Chrome's V8 JavaScript engine that executes JavaScript code server-side outside the web browser.
+
+Node.js Architecture & Concurrency:
+1. Single-Threaded Event Loop: Unlike multi-threaded servers (e.g., Apache, Java thread-per-request) that spawn new operating system threads per request, Node.js runs on a single main thread coordinating an asynchronous, non-blocking I/O event loop.
+2. Libuv C++ Library: The engine behind the Node.js event loop. Libuv maintains an asynchronous thread pool (default 4 worker threads) that handles expensive file system operations (fs), DNS lookups, cryptographic hashing (crypto), and network socket multiplexing without freezing the main JavaScript execution thread.
+3. Event Loop Phases:
+   - Timers Phase: Executes callbacks scheduled by `setTimeout()` and `setInterval()`.
+   - Pending I/O Callbacks: Executes deferred I/O callbacks.
+   - Idle / Prepare: Internal libuv processing.
+   - Poll Phase: Retrieves new I/O events and executes network, socket, and database callbacks.
+   - Check Phase: Executes `setImmediate()` callbacks.
+   - Close Callbacks: Handles closed sockets and resources (e.g., `socket.on('close')`).
+   - Microtask Queue: Highest priority queue containing `process.nextTick()` and resolved Promise callbacks (`.then()`, `async/await`), executing immediately between each phase.
+
+Non-Blocking Asynchronous I/O:
+When Node.js performs a database query or reads a file, it offloads the operation to the operating system or libuv thread pool and continues executing other requests. When the data arrives, a callback is queued and processed by the event loop, enabling Node.js to comfortably service tens of thousands of concurrent network connections with minimal memory overhead.
+
+Core Built-in Modules:
+- `fs` / `fs.promises`: Non-blocking file reading and writing.
+- `path`: Cross-platform filesystem path resolution (`path.join()`, `path.resolve()`).
+- `http` / `https`: Low-level server creation and network request streaming.
+- `events`: EventEmitter pattern (`emitter.on()`, `emitter.emit()`) powering reactive Node architectures.
+- `stream` & `buffer`: Handles continuous data streaming in chunks to minimize RAM footprint.
+
+### DEEP_DIVE_CURRICULUM_V2
+Node.js Event Loop Phases, Microtasks & Concurrency Deep Dive:
+- Six Event Loop Phases (executed per tick by libuv):
+  1. `timers`: Executes `setTimeout()` and `setInterval()` callbacks whose thresholds have elapsed.
+  2. `pending callbacks`: Executes deferred system I/O callbacks (e.g., TCP errors).
+  3. `idle, prepare`: Internal libuv housekeeping.
+  4. `poll`: Retrieves new I/O events and executes I/O callbacks (`fs.readFile`, network sockets).
+  5. `check`: Executes `setImmediate()` callbacks immediately after the poll phase completes.
+  6. `close callbacks`: Handles `socket.on('close', ...)` cleanup events.
+- Microtask Queue Priority: Between every phase transition, Node.js drains `process.nextTick()` callbacks first, followed by resolved `Promise.then()` / `queueMicrotask()` callbacks before moving to timers or check phases.
+- Streams & Buffers: `Buffer` handles fixed-size raw binary data outside V8's heap. Node.js Streams (`Readable`, `Writable`, `Duplex`, `Transform`) process large files or HTTP payloads chunk-by-chunk using `.pipe()` with minimal memory footprint instead of buffering entire gigabytes in RAM.
+- CommonJS vs ES Modules: CommonJS uses synchronous `require()` and `module.exports`, while ES Modules use standard `import` / `export` syntax supporting static tree-shaking and top-level `await`.
+- Scaling CPU-Bound Work: Single-threaded Node handles high-concurrency I/O effortlessly; CPU-heavy tasks should offload to `worker_threads` or scale horizontally across CPU cores using `node:cluster`.

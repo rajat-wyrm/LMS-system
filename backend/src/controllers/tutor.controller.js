@@ -1,9 +1,29 @@
 const AppError = require('../utils/AppError');
 const tutorService = require('../services/tutor.service');
 
+const verifyEnrollmentOrAdmin = async (req, courseId) => {
+  if (req.user?.role === 'admin') return true;
+  const { prisma } = require('../config/db');
+  const enrollment = await prisma.enrollment.findUnique({
+    where: {
+      userId_courseId: {
+        userId: req.user.id,
+        courseId,
+      },
+    },
+  });
+  if (!enrollment) {
+    throw new AppError(
+      "You must be enrolled in this course to use its AI Tutor",
+      403,
+      "ENROLLMENT_REQUIRED"
+    );
+  }
+  return enrollment;
+};
+
 const askCourseTutor = async (req, res, next) => {
   try {
-    const { prisma } = require('../config/db');
     const { courseId } = req.params;
     const { question, source_names } = req.body;
 
@@ -26,25 +46,7 @@ const askCourseTutor = async (req, res, next) => {
       );
     }
 
-    // Verify student enrollment
-    const enrollment = await prisma.enrollment.findUnique({
-      where: {
-        userId_courseId: {
-          userId: req.user.id,
-          courseId,
-        },
-      },
-    });
-
-    if (!enrollment) {
-      return next(
-        new AppError(
-          "You must be enrolled in this course to use its AI Tutor",
-          403,
-          "ENROLLMENT_REQUIRED"
-        )
-      );
-    }
+    await verifyEnrollmentOrAdmin(req, courseId);
 
     // FastAPI base URL
     const AI_API_URL = (
@@ -121,13 +123,14 @@ const askCourseTutor = async (req, res, next) => {
  */
 const askQuestion = async (req, res, next) => {
   try {
-    const { courseId, question, chatId } = req.body;
+    const { courseId, question, chatId, persona } = req.body;
     const userId = req.user ? req.user.id : null;
 
     const result = await tutorService.askTutor({
       courseId,
       question,
       chatId,
+      persona,
       userId,
     });
 
@@ -149,8 +152,50 @@ const askQuestion = async (req, res, next) => {
 
 
 
+const generateQuiz = async (req, res, next) => {
+  try {
+    const { courseId } = req.params;
+    const { topic, numQuestions } = req.body || {};
+    await verifyEnrollmentOrAdmin(req, courseId);
+
+    const quiz = await tutorService.generateCourseQuiz({
+      courseId,
+      topic: topic || 'Course Fundamentals',
+      numQuestions: Number(numQuestions) || 4,
+    });
+
+    return res.status(200).json({ success: true, data: quiz });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const evaluateAssignment = async (req, res, next) => {
+  try {
+    const { courseId } = req.params;
+    const { question, studentAnswer } = req.body || {};
+    if (typeof question !== 'string' || !question.trim() || typeof studentAnswer !== 'string' || !studentAnswer.trim()) {
+      return next(new AppError('Both question and studentAnswer are required', 400, 'VALIDATION_ERROR'));
+    }
+
+    await verifyEnrollmentOrAdmin(req, courseId);
+
+    const evaluation = await tutorService.evaluateCourseAssignment({
+      courseId,
+      question: question.trim(),
+      studentAnswer: studentAnswer.trim(),
+    });
+
+    return res.status(200).json({ success: true, data: evaluation });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   askCourseTutor,
   askQuestion,
+  generateQuiz,
+  evaluateAssignment,
 };
 

@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import AdminSidebar from '../components/ui/AdminSidebar';
 import Navbar from '../components/ui/Navbar';
 import { DateRangeProvider } from '../context/DateRangeContext';
-import { AdminSidebarProvider, useAdminSidebar } from '../context/AdminSidebarContext';
+import { AdminSidebarProvider } from '../context/AdminSidebarContext';
+import { useAdminSidebar } from '../context/adminSidebarState';
 
 function AdminLayoutContent() {
   const { sidebarWidth, mobileOpen, toggleMobileSidebar, closeMobileSidebar } = useAdminSidebar();

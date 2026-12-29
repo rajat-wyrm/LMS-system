@@ -41,7 +41,7 @@ for cls in [models.Notebook, models.Document, models.Chat, models.Message, model
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 from app.main import app
-from app.db.session import engine
+from app.db.session import engine, create_db_and_tables
 from app.db.models import Notebook, Chat, User
 
 
@@ -54,6 +54,7 @@ def seeded_chat():
     Ensures a valid Notebook and Chat exist in the application database
     for contract testing, and cleans up after tests complete.
     """
+    create_db_and_tables()
     with Session(engine) as session:
         # Check or create default test user
         user = session.get(User, "test_user_qa_api")
@@ -105,7 +106,7 @@ def api_client(monkeypatch) -> Generator[TestClient, None, None]:
     """TestClient configured with mocked RAG response to avoid live LLM dependencies."""
     from app.services.rag_service import RAGService
 
-    def mock_get_response(self, query_text, notebook_id, chat_history=None, source_names=None, use_reranking=False):
+    def mock_get_response(self, query_text, notebook_id, chat_history=None, source_names=None, use_reranking=False, **kwargs):
         if not query_text or query_text.strip() == "":
             raise ValueError("Query text cannot be empty")
         return (

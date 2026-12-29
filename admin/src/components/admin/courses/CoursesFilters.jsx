@@ -1,4 +1,3 @@
-import React from 'react';
 import { MdSearch, MdKeyboardArrowDown } from 'react-icons/md';
 
 const selectClass =
