@@ -8,7 +8,7 @@
  */
 
 export class LipSyncEngine {
-  private fallbackInterval: any = null;
+  private fallbackInterval: ReturnType<typeof setInterval> | null = null;
   private onVisemeChange: ((viseme: 0 | 1 | 2) => void) | null = null;
 
   constructor() {}

@@ -13,7 +13,9 @@ const levelStyles: Record<string, { bg: string; border: string; color: string }>
   Expert: { bg: 'rgba(245,158,11,0.15)', border: 'rgba(245,158,11,0.35)', color: '#F59E0B' },
 };
 
-const Stat = ({ icon: Icon, label, value, accent }: any) => (
+import type { LucideIcon } from "lucide-react";
+
+const Stat = ({ icon: Icon, label, value, accent }: { icon: LucideIcon; label: string; value: string | number; accent: string }) => (
   <div className="rounded-xl py-2 px-2 border bg-background/40 border-border/50 backdrop-blur-sm transition-colors hover:bg-background/80">
     <div className="flex items-center gap-1 mb-0.5">
       <Icon size={12} style={{ color: accent }} />

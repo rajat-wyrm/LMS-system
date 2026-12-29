@@ -118,9 +118,10 @@ export function useVoicePipeline(options: UseVoicePipelineOptions) {
         }
 
         return responseData;
-      } catch (err: any) {
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Failed to generate tutor response';
         console.error('Voice pipeline error:', err);
-        setError(err?.message || 'Failed to generate tutor response');
+        setError(message);
         setPipelineState('idle');
         return {
           chatId: `fallback-${Date.now()}`,

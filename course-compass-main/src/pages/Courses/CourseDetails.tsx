@@ -14,7 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { courseApi } from "@/api/course.api";
+import { courseApi, type CourseData } from "@/api/course.api";
 import { wishlistApi } from "@/api/wishlist.api";
 import { useAuth } from "@/store/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -22,6 +22,27 @@ import { getCourseImageUrl } from "@/utils/courseImage";
 
 const tabs = ["About", "Outcomes", "Curriculum", "Instructors", "Timeline"] as const;
 type Tab = typeof tabs[number];
+
+interface CourseLessonSummary {
+  id?: string;
+  title?: string;
+  content?: string;
+}
+
+interface CourseDetailItem extends CourseData {
+  lessons?: CourseLessonSummary[];
+  instructor?: string | { id?: string; name?: string; bio?: string };
+  outcomes?: string[];
+  originalPrice?: number;
+  _count?: { enrollments?: number };
+}
+
+interface CourseTimelineEvent {
+  id?: string;
+  action?: string;
+  details?: string;
+  createdAt?: string;
+}
 
 // ---------------------------------------------------------------------------
 
@@ -32,7 +53,7 @@ const CourseDetails = () => {
   const isInstructorOrAdmin = user?.role === "admin";
   const { toast } = useToast();
 
-  const [course, setCourse] = useState<any>(null);
+  const [course, setCourse] = useState<CourseDetailItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(false);
   const [tab, setTab] = useState<Tab>("About");
@@ -47,7 +68,7 @@ const CourseDetails = () => {
   const [wishlistLoading, setWishlistLoading] = useState(false);
 
   // Timeline state
-  const [timeline, setTimeline] = useState<any[]>([]);
+  const [timeline, setTimeline] = useState<CourseTimelineEvent[]>([]);
   const [timelineLoading, setTimelineLoading] = useState(false);
 
   // Fetch timeline when Timeline tab is open
@@ -101,8 +122,8 @@ const CourseDetails = () => {
       wishlistApi
         .getWishlist()
         .then((res) => {
-          const items = res.data?.data || [];
-          setIsWishlisted(items.some((c: any) => c.id === id));
+          const items: Array<{ id: string }> = res.data?.data || [];
+          setIsWishlisted(items.some((c) => c.id === id));
         })
         .catch(() => setIsWishlisted(false));
     } else {
@@ -114,7 +135,8 @@ const CourseDetails = () => {
       courseApi
         .getMyEnrollments()
         .then((res) => {
-          const enrollment = res.data.data?.find((e: any) => e.courseId === id);
+          const enrollments: Array<{ courseId: string }> = res.data.data || [];
+          const enrollment = enrollments.find((e) => e.courseId === id);
           if (enrollment) {
             setIsEnrolled(true);
           }
@@ -159,9 +181,10 @@ const CourseDetails = () => {
         title: "Enrolled successfully! 🎉",
         description: "You are now enrolled. Head to your dashboard to start learning.",
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
       const msg =
-        err?.response?.data?.error || "Failed to enroll. Please try again.";
+        apiErr?.response?.data?.error || "Failed to enroll. Please try again.";
       toast({ title: "Enrollment failed", description: msg, variant: "destructive" });
     } finally {
       setEnrollLoading(false);
@@ -463,7 +486,7 @@ const CourseDetails = () => {
             )}
             {tab === "Curriculum" && (
               <div className="space-y-3">
-                {(Array.isArray(course.lessons) ? course.lessons : []).map((lesson: any, i: number) => (
+                {(Array.isArray(course.lessons) ? course.lessons : []).map((lesson: CourseLessonSummary, i: number) => (
                   <div key={lesson.id || i} className="glass-card p-5 flex items-center gap-4">
                     <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
                       <span className="text-sm font-bold text-primary">{i + 1}</span>

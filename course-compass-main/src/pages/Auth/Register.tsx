@@ -46,8 +46,9 @@ const Register = () => {
       } else {
         navigate("/dashboard");
       }
-    } catch (err: any) {
-      setError(err?.response?.data?.error || "Registration failed. Please try again.");
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { error?: string } } };
+      setError(apiErr?.response?.data?.error || "Registration failed. Please try again.");
     } finally {
       setIsLoading(false);
     }
