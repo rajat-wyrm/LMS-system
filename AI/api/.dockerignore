@@ -1,0 +1,10 @@
+__pycache__
+*.pyc
+.venv
+venv
+.env
+.pytest_cache
+chroma
+chroma_db
+database.db
+data/audio/*.mp3
