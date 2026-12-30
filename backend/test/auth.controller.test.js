@@ -297,8 +297,37 @@ test('getMe forwards unexpected errors to next()', async () => {
     await authController.getMe({ user: { id: 'user-4' } }, res, (err) => {
       forwardedError = err;
     });
+    
 
     assert.equal(forwardedError, dbError);
+  } finally {
+    prisma.user.findUnique = originalFindUnique;
+  }
+});
+test('login falls back to seeded demo credentials when Prisma cannot connect', async () => {
+  const originalFindUnique = prisma.user.findUnique;
+
+  try {
+    prisma.user.findUnique = async () => {
+      const error = new Error('connect ECONNREFUSED');
+      error.code = 'ECONNREFUSED';
+      throw error;
+    };
+
+    const response = createResponse();
+
+    await authController.login(
+      { body: { email: 'admin.amit@lms.com', password: 'password123' } },
+      response,
+      (err) => {
+        throw err;
+      }
+    );
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.payload.success, true);
+    assert.equal(response.payload.user.email, 'admin.amit@lms.com');
+    assert.equal(response.payload.user.role, 'admin');
   } finally {
     prisma.user.findUnique = originalFindUnique;
   }
