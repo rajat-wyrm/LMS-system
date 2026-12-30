@@ -1,3 +1,52 @@
+# LMS System — Full Stack Local Setup (Docker Compose)
+
+Run the entire LMS stack locally (PostgreSQL, Redis, Mailpit, AI FastAPI, Backend API, Learner UI, and Admin UI) without paid API keys.
+
+## Prerequisites
+- Docker and Docker Compose
+
+## Quick Start
+
+1. Copy the root environment template:
+
+```bash
+cp .env.example .env
+```
+
+*(Optional keys `GEMINI_API_KEY` and `ELEVENLABS_API_KEY` can be left empty for local/offline defaults; emails are captured locally by Mailpit.)*
+
+2. Build and start all services:
+
+```bash
+docker compose up --build -d
+```
+
+To also include the optional local `ollama` service (port `11434`):
+
+```bash
+docker compose --profile llm up --build -d
+```
+
+3. Access the services:
+
+| Service | Default URL |
+|---|---|
+| Learner Frontend | http://localhost:3000 |
+| Admin Panel | http://localhost:3001 |
+| Backend API | http://localhost:5000 |
+| AI FastAPI Service | http://localhost:8000 |
+| Mailpit Web UI (SMTP testing) | http://localhost:8025 |
+| PostgreSQL | `localhost:5432` |
+| Redis | `localhost:6379` |
+
+4. Stop services (add `-v` to reset database and volumes):
+
+```bash
+docker compose down
+```
+
+---
+
 # Independent AI Tutor (FastAPI + RAG)
 
 This is a standalone project. It does not import or connect to an LMS.
