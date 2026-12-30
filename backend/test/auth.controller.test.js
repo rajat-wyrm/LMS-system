@@ -75,8 +75,8 @@ test('forgotPassword still triggers reset email delivery', async () => {
 
     assert.equal(sentEmails.length, 1);
     assert.equal(sentEmails[0].to, testUser.email);
-    assert.match(sentEmails[0].body, /reset-password/);
-    assert.match(sentEmails[0].body, /15 minutes/);
+    assert.match(sentEmails[0].text, /reset-password/);
+    assert.match(sentEmails[0].text, /15 minutes/);
   } finally {
     prisma.user.findUnique = originalFindUnique;
   }
@@ -171,17 +171,6 @@ test.after(() => {
 // ---------------------------------------------------------------------------
 // GET /auth/me (getMe) tests
 // ---------------------------------------------------------------------------
-
-const createResponse = () => ({
-  statusCode: 200,
-  status(code) {
-    this.statusCode = code;
-    return this;
-  },
-  json(payload) {
-    this.payload = payload;
-  },
-});
 
 test('getMe returns saved bio and avatar for the authenticated user', async () => {
   const originalFindUnique = prisma.user.findUnique;
