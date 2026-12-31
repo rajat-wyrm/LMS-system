@@ -21,6 +21,15 @@ class PracticeRequest(BaseModel):
     topic: Optional[str] = "general"
     source_names: Optional[List[str]] = None
 
+def parse_score(raw):
+    if isinstance(raw, bool):
+        return None
+    try:
+        score = int(raw)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return score if 0 <= score <= 10 else None
+
 @router.post("/notebooks/{id}/evaluate", response_model=AssignmentEvaluation)
 def evaluate_answer(id: str, req: EvaluateRequest, session: Session = Depends(get_session)):
     notebook = session.get(Notebook, id)
@@ -55,10 +64,9 @@ def evaluate_answer(id: str, req: EvaluateRequest, session: Session = Depends(ge
         eval_data = json.loads(json_str)
         
         # Robust score parsing
-        try:
-            score_val = int(eval_data.get("score", 0))
-        except:
-            score_val = 0
+        score_val = parse_score(eval_data.get("score"))
+        if score_val is None:
+            raise ValueError("AI response has no valid score")
 
         db_eval = AssignmentEvaluation(
             question_text=req.question,
@@ -74,19 +82,11 @@ def evaluate_answer(id: str, req: EvaluateRequest, session: Session = Depends(ge
         session.refresh(db_eval)
         return db_eval
     except Exception as e:
-        print(f"Eval Parse Error: {str(e)}. Raw: {eval_content}")
-        # Fallback evaluation if JSON fails
-        db_eval = AssignmentEvaluation(
-            question_text=req.question,
-            student_answer=req.student_answer,
-            score=5,
-            feedback=eval_content, # Store raw content as feedback
-            notebook_id=id
+        print(f"Eval Parse Error: {e}. Raw: {eval_content}")
+        raise HTTPException(
+            status_code=502,
+            detail="AI evaluation failed. Please try again.",
         )
-        session.add(db_eval)
-        session.commit()
-        session.refresh(db_eval)
-        return db_eval
 
 @router.post("/notebooks/{id}/practice-question")
 def generate_practice_question(id: str, req: PracticeRequest, session: Session = Depends(get_session)):
