@@ -14,7 +14,9 @@ const {
   reportReview,
   getReviewReports,
   updateReviewReport,
-} = require("../../controllers/review.controller");
+  moderateReview,
+  getAllReviewsForAdmin,
+ } = require("../../controllers/review.controller");
 
 // ============================================================
 // Course Reviews
@@ -37,6 +39,9 @@ router.get("/reports", getReviewReports);
 router.patch("/reports/:reportId", updateReviewReport);
 
 // ============================================================
+// Admin Reviews
+router.get("/admin", getAllReviewsForAdmin);
+router.patch("/:reviewId/moderate", moderateReview);
 // Individual Review
 // ============================================================
 

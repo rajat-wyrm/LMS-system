@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { apiFetch } from '../../../api/config';
 import {
   MdSearch, MdStar, MdStarBorder, MdThumbUp, MdThumbDown,
   MdDelete, MdReply, MdClose, MdFilterList, MdFlag,
@@ -338,7 +339,11 @@ const Reviews = () => {
   const [showDate, setShowDate]       = useState(false);
   const [showAI, setShowAI]           = useState(false);
   const [dateLabel]                 = useState('Last 30 Days');
-
+useEffect(() => {
+  apiFetch('/reviews/admin')
+    .then((data) => console.log('REVIEWS DATA:', data))
+    .catch((err) => console.log('REVIEWS ERROR:', err));
+}, []);
   /* KPI derivations */
   const totalReviews  = reviews.length;
   const avgRating     = (reviews.reduce((a, r) => a + r.rating, 0) / totalReviews).toFixed(1);
