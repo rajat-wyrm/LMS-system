@@ -72,35 +72,6 @@ const formatExpiryDuration = (ttl) => {
   return String(ttl);
 };
 
-const DEMO_USERS = {
-  'admin.amit@lms.com': {
-    id: 'demo-admin',
-    name: 'Amit Sharma',
-    email: 'admin.amit@lms.com',
-    role: 'admin',
-    password: 'password123',
-    status: 'approved',
-  },
-  'aarav.patel@example.com': {
-    id: 'demo-student-1',
-    name: 'Aarav Patel',
-    email: 'aarav.patel@example.com',
-    role: 'user',
-    password: 'password123',
-    status: 'approved',
-  },
-  'ananya.iyer@example.com': {
-    id: 'demo-student-2',
-    name: 'Ananya Iyer',
-    email: 'ananya.iyer@example.com',
-    role: 'user',
-    password: 'password123',
-    status: 'approved',
-  },
-};
-
-const getDemoUser = (email) => DEMO_USERS[email?.toLowerCase?.()];
-
 const buildAuthResponse = (user) => ({
   success: true,
   token: generateToken(user.id, user.role),
@@ -112,29 +83,16 @@ const buildAuthResponse = (user) => ({
   },
 });
 
-// @desc    Register user
-// @route   POST /api/auth/register
-// @access  Public
 exports.register = async (req, res, next) => {
   try {
-    const { name, email, password, role } = req.body;
+    const { name, email, password } = req.body;
     const normalizedEmail = email?.toLowerCase();
-    const demoUser = getDemoUser(normalizedEmail);
 
-    if (demoUser) {
-      if (password !== demoUser.password) {
-        return res.status(401).json({ success: false, error: 'Invalid credentials' });
-      }
-      return res.status(201).json(buildAuthResponse(demoUser));
-    }
-
-    // Check if user already exists
     const userExists = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (userExists) {
       return res.status(400).json({ success: false, error: 'User already exists' });
     }
 
-    // Hash password
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
@@ -157,9 +115,6 @@ exports.register = async (req, res, next) => {
   }
 };
 
-// @desc    Login user
-// @route   POST /api/auth/login
-// @access  Public
 exports.login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
@@ -167,16 +122,6 @@ exports.login = async (req, res, next) => {
     if (!email || !password) {
       return res.status(400).json({ success: false, error: 'Please provide an email and password' });
     }
-
-    // const normalizedEmail = email.toLowerCase();
-    // const demoUser = getDemoUser(normalizedEmail);
-
-    // if (demoUser) {
-    //   if (password !== demoUser.password) {
-    //     return res.status(401).json({ success: false, error: 'Invalid credentials' });
-    //   }
-    //   return res.status(200).json(buildAuthResponse(demoUser));
-    // }
 
     const normalizedEmail = email.toLowerCase();
 
@@ -208,12 +153,8 @@ exports.login = async (req, res, next) => {
   }
 };
 
-// @desc    Logout user
-// @route   POST /api/auth/logout
-// @access  Private
 exports.logout = async (req, res, next) => {
   try {
-    // JWT logout is handled client-side by discarding the token
     res.status(200).json({ success: true, data: {} });
   } catch (error) {
     next(error);
@@ -223,7 +164,6 @@ exports.logout = async (req, res, next) => {
 // @desc    Get current logged in user
 // @route   GET /api/auth/me
 // @access  Private
-
 exports.getMe = async (req, res, next) => {
   try {
     const user = await prisma.user.findUnique({
@@ -255,9 +195,6 @@ exports.getMe = async (req, res, next) => {
   }
 };
 
-// @desc    Forgot password
-// @route   POST /api/auth/forgot-password
-// @access  Public
 exports.forgotPassword = async (req, res, next) => {
   try {
     const { email } = req.body || {};
@@ -334,9 +271,6 @@ exports.forgotPassword = async (req, res, next) => {
   }
 };
 
-// @desc    Reset password
-// @route   PUT /api/auth/reset-password/:id/:token
-// @access  Public
 exports.resetPassword = async (req, res, next) => {
   try {
     const { id, token } = req.params || {};
